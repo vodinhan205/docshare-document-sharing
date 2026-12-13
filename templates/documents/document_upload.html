@@ -1,0 +1,106 @@
+{% extends 'base.html' %}
+
+{% block title %}Tải tài liệu lên - DocShare{% endblock %}
+
+{% block content %}
+<nav aria-label="breadcrumb" class="mb-3">
+    <ol class="breadcrumb small">
+        <li class="breadcrumb-item"><a href="{% url 'home' %}" class="text-decoration-none">Trang chủ</a></li>
+        <li class="breadcrumb-item"><a href="{% url 'documents:my_list' %}" class="text-decoration-none">Tài liệu của tôi</a></li>
+        <li class="breadcrumb-item active" aria-current="page">Tải lên</li>
+    </ol>
+</nav>
+
+<div class="row justify-content-center">
+    <div class="col-12 col-lg-8">
+        <div class="card shadow-sm border rounded-3">
+            <div class="card-header bg-white py-3 border-bottom d-flex align-items-center">
+                <i class="bi bi-cloud-arrow-up-fill me-2 text-primary fs-5"></i>
+                <h5 class="mb-0 fw-bold">Tải tài liệu mới lên hệ thống</h5>
+            </div>
+            <div class="card-body p-4">
+                <div class="alert alert-info py-2 px-3 small rounded-3 mb-4 d-flex align-items-start">
+                    <i class="bi bi-info-circle-fill me-2 mt-1"></i>
+                    <div>
+                        Tài liệu mới tải lên sẽ ở trạng thái <strong>Chờ duyệt (Pending)</strong> và được lưu trữ an toàn.
+                        Hệ thống kiểm tra định dạng thực tế và giới hạn dung lượng tối đa <strong>25 MB</strong>.
+                    </div>
+                </div>
+
+                <form method="POST" action="{% url 'documents:upload' %}" enctype="multipart/form-data" novalidate>
+                    {% csrf_token %}
+
+                    {% if form.non_field_errors %}
+                        <div class="alert alert-danger py-2 px-3 small rounded-3 mb-3">
+                            {% for error in form.non_field_errors %}
+                                <div>{{ error }}</div>
+                            {% endfor %}
+                        </div>
+                    {% endif %}
+
+                    <div class="mb-3">
+                        <label for="{{ form.title.id_for_label }}" class="form-label small fw-semibold">
+                            {{ form.title.label }} <span class="text-danger">*</span>
+                        </label>
+                        {{ form.title }}
+                        {% if form.title.errors %}
+                            <div class="invalid-feedback d-block small mt-1">{{ form.title.errors.0 }}</div>
+                        {% endif %}
+                    </div>
+
+                    <div class="row g-3 mb-3">
+                        <div class="col-12 col-md-6">
+                            <label for="{{ form.category.id_for_label }}" class="form-label small fw-semibold">
+                                {{ form.category.label }} <span class="text-danger">*</span>
+                            </label>
+                            {{ form.category }}
+                            {% if form.category.errors %}
+                                <div class="invalid-feedback d-block small mt-1">{{ form.category.errors.0 }}</div>
+                            {% endif %}
+                        </div>
+
+                        <div class="col-12 col-md-6">
+                            <label for="{{ form.visibility.id_for_label }}" class="form-label small fw-semibold">
+                                {{ form.visibility.label }} <span class="text-danger">*</span>
+                            </label>
+                            {{ form.visibility }}
+                            <div class="form-text small text-muted">{{ form.visibility.help_text }}</div>
+                            {% if form.visibility.errors %}
+                                <div class="invalid-feedback d-block small mt-1">{{ form.visibility.errors.0 }}</div>
+                            {% endif %}
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="{{ form.description.id_for_label }}" class="form-label small fw-semibold">
+                            {{ form.description.label }}
+                        </label>
+                        {{ form.description }}
+                        {% if form.description.errors %}
+                            <div class="invalid-feedback d-block small mt-1">{{ form.description.errors.0 }}</div>
+                        {% endif %}
+                    </div>
+
+                    <div class="mb-4">
+                        <label for="{{ form.file.id_for_label }}" class="form-label small fw-semibold">
+                            {{ form.file.label }} <span class="text-danger">*</span>
+                        </label>
+                        {{ form.file }}
+                        <div class="form-text small text-muted">{{ form.file.help_text }}</div>
+                        {% if form.file.errors %}
+                            <div class="invalid-feedback d-block small mt-1">{{ form.file.errors.0 }}</div>
+                        {% endif %}
+                    </div>
+
+                    <div class="d-flex justify-content-end gap-2 border-top pt-3">
+                        <a href="{% url 'documents:my_list' %}" class="btn btn-outline-secondary">Hủy bỏ</a>
+                        <button type="submit" class="btn btn-primary px-4 fw-semibold">
+                            <i class="bi bi-cloud-arrow-up-fill me-1"></i> Tải lên tài liệu
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

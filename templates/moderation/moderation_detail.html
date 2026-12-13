@@ -1,0 +1,120 @@
+{% extends 'base.html' %}
+
+{% block title %}Kiểm duyệt: {{ document.title }} - DocShare{% endblock %}
+
+{% block content %}
+<nav aria-label="breadcrumb" class="mb-3">
+    <ol class="breadcrumb small">
+        <li class="breadcrumb-item"><a href="{% url 'home' %}" class="text-decoration-none">Trang chủ</a></li>
+        <li class="breadcrumb-item"><a href="{% url 'moderation:list' %}" class="text-decoration-none">Kiểm duyệt tài liệu</a></li>
+        <li class="breadcrumb-item active text-truncate" style="max-width: 240px;" aria-current="page">{{ document.title }}</li>
+    </ol>
+</nav>
+
+<div class="row g-4">
+    <div class="col-12 col-lg-8">
+        <div class="card shadow-sm border rounded-3">
+            <div class="card-body p-4">
+                <div class="d-flex flex-wrap gap-2 mb-3">
+                    <span class="badge bg-light text-dark border">{{ document.category.name }}</span>
+                    {% if document.visibility == 'public' %}
+                        <span class="badge bg-info-subtle text-info-emphasis border border-info-subtle">Công khai</span>
+                    {% else %}
+                        <span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle">Riêng tư</span>
+                    {% endif %}
+                    {% if document.status == 'approved' %}
+                        <span class="badge bg-success-subtle text-success border border-success-subtle">Đã duyệt</span>
+                    {% elif document.status == 'rejected' %}
+                        <span class="badge bg-danger-subtle text-danger border border-danger-subtle">Từ chối</span>
+                    {% else %}
+                        <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle">Chờ duyệt</span>
+                    {% endif %}
+                </div>
+
+                <h1 class="h4 fw-bold mb-3">{{ document.title }}</h1>
+
+                {% if document.rejection_reason %}
+                    <div class="alert alert-danger py-2 px-3 small rounded-3 mb-3">
+                        <strong>Lý do từ chối:</strong> {{ document.rejection_reason }}
+                    </div>
+                {% endif %}
+
+                <div class="border-top pt-3">
+                    <h6 class="fw-bold small text-uppercase text-muted mb-2">Mô tả tài liệu</h6>
+                    <p class="text-secondary mb-0" style="white-space: pre-line;">
+                        {{ document.description|default:"Không có mô tả." }}
+                    </p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-12 col-lg-4">
+        <div class="card shadow-sm border rounded-3 mb-3">
+            <div class="card-header bg-white py-3 border-bottom">
+                <h6 class="mb-0 fw-bold">Thông tin kiểm duyệt</h6>
+            </div>
+            <div class="card-body p-0">
+                <ul class="list-group list-group-flush small">
+                    <li class="list-group-item d-flex justify-content-between py-2">
+                        <span class="text-muted">Tệp gốc</span>
+                        <span class="fw-semibold text-truncate ms-2" style="max-width: 180px;">{{ document.original_filename }}</span>
+                    </li>
+                    <li class="list-group-item d-flex justify-content-between py-2">
+                        <span class="text-muted">Dung lượng</span>
+                        <span>{{ document.file_size|filesizeformat }}</span>
+                    </li>
+                    <li class="list-group-item d-flex justify-content-between py-2">
+                        <span class="text-muted">Người tải lên</span>
+                        <span class="fw-semibold">{{ document.uploader.get_display_name }}</span>
+                    </li>
+                    <li class="list-group-item d-flex justify-content-between py-2">
+                        <span class="text-muted">Ngày tải lên</span>
+                        <span>{{ document.created_at|date:"d/m/Y H:i" }}</span>
+                    </li>
+                    {% if document.reviewed_by %}
+                        <li class="list-group-item d-flex justify-content-between py-2">
+                            <span class="text-muted">Người duyệt</span>
+                            <span class="fw-semibold">{{ document.reviewed_by.get_display_name }}</span>
+                        </li>
+                        <li class="list-group-item d-flex justify-content-between py-2">
+                            <span class="text-muted">Thời gian duyệt</span>
+                            <span>{{ document.reviewed_at|date:"d/m/Y H:i" }}</span>
+                        </li>
+                    {% endif %}
+                </ul>
+            </div>
+        </div>
+
+        <div class="card shadow-sm border rounded-3">
+            <div class="card-body p-3 d-grid gap-2">
+                {% if can_download %}
+                    <a href="{% url 'documents:download' slug=document.slug %}" class="btn btn-outline-primary btn-sm fw-semibold">
+                        <i class="bi bi-cloud-arrow-down me-1"></i> Tải tệp để kiểm tra
+                    </a>
+                {% endif %}
+
+                {% if is_self_upload %}
+                    <div class="alert alert-warning py-2 px-3 small mb-0">
+                        Bạn là người tải lên tài liệu này nên không thể tự phê duyệt hoặc tự từ chối.
+                    </div>
+                {% elif document.status == 'pending' %}
+                    <form method="POST" action="{% url 'moderation:approve' slug=document.slug %}" onsubmit="return confirm('Xác nhận phê duyệt tài liệu này?');">
+                        {% csrf_token %}
+                        <button type="submit" class="btn btn-success btn-sm w-100 fw-semibold">
+                            <i class="bi bi-check-circle-fill me-1"></i> Phê duyệt tài liệu
+                        </button>
+                    </form>
+                    <a href="{% url 'moderation:reject' slug=document.slug %}" class="btn btn-danger btn-sm fw-semibold">
+                        <i class="bi bi-x-circle-fill me-1"></i> Từ chối tài liệu
+                    </a>
+                {% else %}
+                    <div class="text-muted small text-center">
+                        Tài liệu này đã được xử lý ({{ document.get_status_display }}).
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

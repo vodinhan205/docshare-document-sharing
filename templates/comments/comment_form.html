@@ -1,0 +1,50 @@
+{% extends 'base.html' %}
+
+{% block title %}Chỉnh sửa bình luận - DocShare{% endblock %}
+
+{% block content %}
+<nav aria-label="breadcrumb" class="mb-3">
+    <ol class="breadcrumb small">
+        <li class="breadcrumb-item"><a href="{% url 'home' %}" class="text-decoration-none">Trang chủ</a></li>
+        <li class="breadcrumb-item"><a href="{% url 'documents:detail' slug=document.slug %}" class="text-decoration-none text-truncate" style="max-width: 220px;">{{ document.title }}</a></li>
+        <li class="breadcrumb-item active" aria-current="page">Chỉnh sửa bình luận</li>
+    </ol>
+</nav>
+
+<div class="row justify-content-center">
+    <div class="col-12 col-md-8 col-lg-6">
+        <div class="card shadow-sm border rounded-3">
+            <div class="card-header bg-white py-3 border-bottom d-flex align-items-center">
+                <i class="bi bi-pencil-square me-2 text-primary fs-5"></i>
+                <h5 class="mb-0 fw-bold">Chỉnh sửa bình luận</h5>
+            </div>
+            <div class="card-body p-4">
+                <div class="p-3 bg-light rounded-3 border mb-3 small">
+                    <span class="text-muted">Tài liệu:</span>
+                    <strong>{{ document.title }}</strong>
+                </div>
+
+                <form method="POST" action="{% url 'comments:edit' pk=comment.pk %}" novalidate>
+                    {% csrf_token %}
+                    <div class="mb-4">
+                        <label for="{{ form.content.id_for_label }}" class="form-label small fw-semibold">
+                            {{ form.content.label }} <span class="text-danger">*</span>
+                        </label>
+                        {{ form.content }}
+                        {% if form.content.errors %}
+                            <div class="invalid-feedback d-block small mt-1">{{ form.content.errors.0 }}</div>
+                        {% endif %}
+                    </div>
+
+                    <div class="d-flex justify-content-end gap-2">
+                        <a href="{% url 'documents:detail' slug=document.slug %}" class="btn btn-outline-secondary">Hủy bỏ</a>
+                        <button type="submit" class="btn btn-primary px-4 fw-semibold">
+                            <i class="bi bi-check2-circle me-1"></i> Lưu thay đổi
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

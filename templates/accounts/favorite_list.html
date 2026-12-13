@@ -1,0 +1,89 @@
+{% extends 'base.html' %}
+
+{% block title %}Tài liệu yêu thích - DocShare{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+    <div>
+        <h1 class="h3 fw-bold text-primary mb-1">
+            <i class="bi bi-heart-fill text-danger me-2"></i>Tài liệu yêu thích của tôi
+        </h1>
+        <p class="text-muted small mb-0">Danh sách các tài liệu công khai đã phê duyệt mà bạn đã lưu</p>
+    </div>
+    <a href="{% url 'documents:public_list' %}" class="btn btn-outline-primary btn-sm fw-semibold">
+        <i class="bi bi-search me-1"></i> Khám phá thêm tài liệu
+    </a>
+</div>
+
+{% if favorites %}
+    <div class="row g-3 mb-4">
+        {% for fav in favorites %}
+            <div class="col-12 col-md-6 col-lg-4">
+                <div class="card h-100 shadow-sm border rounded-3">
+                    <div class="card-body p-4 d-flex flex-column">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <span class="badge bg-primary-subtle text-primary border border-primary-subtle text-uppercase">
+                                {{ fav.document.file_extension|cut:"." }}
+                            </span>
+                            <span class="badge bg-light text-dark border">{{ fav.document.category.name }}</span>
+                        </div>
+                        <h6 class="fw-bold mb-2">
+                            <a href="{% url 'documents:detail' slug=fav.document.slug %}" class="text-decoration-none text-dark">
+                                {{ fav.document.title }}
+                            </a>
+                        </h6>
+                        <p class="text-muted small flex-grow-1 mb-3">
+                            {{ fav.document.description|default:"Không có mô tả."|truncatechars:100 }}
+                        </p>
+                        <div class="border-top pt-2 d-flex justify-content-between align-items-center small text-muted mb-2">
+                            <span><i class="bi bi-person me-1"></i>{{ fav.document.uploader.get_display_name }}</span>
+                            <span><i class="bi bi-clock me-1"></i>{{ fav.created_at|date:"d/m/Y" }}</span>
+                        </div>
+                        <div class="d-flex gap-2">
+                            <a href="{% url 'documents:detail' slug=fav.document.slug %}" class="btn btn-outline-primary btn-sm flex-grow-1">
+                                <i class="bi bi-eye me-1"></i> Xem chi tiết
+                            </a>
+                            <form method="POST" action="{% url 'documents:favorite_remove' slug=fav.document.slug %}" class="d-inline">
+                                {% csrf_token %}
+                                <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                                <button type="submit" class="btn btn-outline-danger btn-sm" title="Bỏ yêu thích">
+                                    <i class="bi bi-heartbreak-fill"></i>
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        {% endfor %}
+    </div>
+
+    {% if page_obj.has_other_pages %}
+        <nav aria-label="Phân trang tài liệu yêu thích">
+            <ul class="pagination pagination-sm justify-content-center">
+                {% if page_obj.has_previous %}
+                    <li class="page-item">
+                        <a class="page-link" href="?page={{ page_obj.previous_page_number }}">Trước</a>
+                    </li>
+                {% endif %}
+                <li class="page-item disabled">
+                    <span class="page-link">Trang {{ page_obj.number }} / {{ page_obj.paginator.num_pages }}</span>
+                </li>
+                {% if page_obj.has_next %}
+                    <li class="page-item">
+                        <a class="page-link" href="?page={{ page_obj.next_page_number }}">Sau</a>
+                    </li>
+                {% endif %}
+            </ul>
+        </nav>
+    {% endif %}
+{% else %}
+    <div class="card shadow-sm border rounded-3 p-5 text-center">
+        <i class="bi bi-heart fs-1 text-muted d-block mb-2"></i>
+        <h5 class="fw-bold">Chưa có tài liệu yêu thích nào</h5>
+        <p class="text-muted small mb-3">Hãy đánh dấu yêu thích những tài liệu hữu ích để dễ dàng tìm lại khi cần.</p>
+        <a href="{% url 'documents:public_list' %}" class="btn btn-primary btn-sm fw-semibold">
+            Khám phá kho tài liệu
+        </a>
+    </div>
+{% endif %}
+{% endblock %}

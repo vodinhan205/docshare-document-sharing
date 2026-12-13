@@ -1,0 +1,80 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ category.name }} - Danh mục DocShare{% endblock %}
+
+{% block content %}
+<nav aria-label="breadcrumb" class="mb-3">
+    <ol class="breadcrumb small">
+        <li class="breadcrumb-item"><a href="{% url 'home' %}" class="text-decoration-none">Trang chủ</a></li>
+        <li class="breadcrumb-item"><a href="{% url 'categories:list' %}" class="text-decoration-none">Danh mục</a></li>
+        <li class="breadcrumb-item active" aria-current="page">{{ category.name }}</li>
+    </ol>
+</nav>
+
+<div class="card shadow-sm border rounded-3 mb-4">
+    <div class="card-body p-4 d-flex flex-wrap justify-content-between align-items-center gap-3">
+        <div class="d-flex align-items-center gap-3">
+            <div class="d-inline-flex align-items-center justify-content-center bg-primary text-white rounded-3 p-3">
+                <i class="bi {{ category.icon|default:'bi-folder' }} fs-3"></i>
+            </div>
+            <div>
+                <h1 class="h4 fw-bold mb-1">{{ category.name }}</h1>
+                <p class="text-muted small mb-0">{{ category.description|default:"Danh mục tài liệu học tập trên DocShare." }}</p>
+            </div>
+        </div>
+        {% if user.is_authenticated %}
+            <a href="{% url 'documents:upload' %}" class="btn btn-primary btn-sm fw-semibold">
+                <i class="bi bi-cloud-arrow-up-fill me-1"></i> Tải tài liệu lên
+            </a>
+        {% endif %}
+    </div>
+</div>
+
+{% if documents %}
+    <div class="row g-3">
+        {% for doc in documents %}
+            <div class="col-12 col-md-6 col-lg-4">
+                <div class="card h-100 shadow-sm border rounded-3">
+                    <div class="card-body p-4 d-flex flex-column">
+                        <div class="d-flex justify-content-between align-items-start mb-2">
+                            <span class="badge bg-primary-subtle text-primary border border-primary-subtle text-uppercase">
+                                {{ doc.file_extension|cut:"." }}
+                            </span>
+                            <div class="d-flex gap-1">
+                                {% if doc.visibility == 'private' %}
+                                    <span class="badge bg-secondary"><i class="bi bi-lock-fill me-1"></i>Riêng tư</span>
+                                {% endif %}
+                                {% if doc.status == 'pending' %}
+                                    <span class="badge bg-warning text-dark">Chờ duyệt</span>
+                                {% elif doc.status == 'rejected' %}
+                                    <span class="badge bg-danger">Từ chối</span>
+                                {% endif %}
+                            </div>
+                        </div>
+                        <h6 class="fw-bold mb-2">
+                            <a href="{% url 'documents:detail' slug=doc.slug %}" class="text-decoration-none text-dark">
+                                {{ doc.title }}
+                            </a>
+                        </h6>
+                        <p class="text-muted small flex-grow-1 mb-3">
+                            {{ doc.description|default:"Không có mô tả."|truncatechars:100 }}
+                        </p>
+                        <div class="border-top pt-2 d-flex justify-content-between align-items-center small text-muted">
+                            <span><i class="bi bi-person me-1"></i>{{ doc.uploader.get_display_name }}</span>
+                            <span>{{ doc.created_at|date:"d/m/Y" }}</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        {% endfor %}
+    </div>
+{% else %}
+    <div class="card shadow-sm border rounded-3 p-5 text-center">
+        <div class="text-muted mb-2">
+            <i class="bi bi-file-earmark-text fs-1"></i>
+        </div>
+        <h5 class="fw-bold">Chưa có tài liệu nào khả dụng</h5>
+        <p class="text-muted small mb-0">Danh mục này hiện chưa có tài liệu công khai đã được phê duyệt.</p>
+    </div>
+{% endif %}
+{% endblock %}

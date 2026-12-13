@@ -1,0 +1,104 @@
+<div class="card shadow-sm border rounded-3 mt-4" id="comments-section">
+    <div class="card-header bg-white py-3 border-bottom d-flex justify-content-between align-items-center">
+        <h6 class="mb-0 fw-bold">
+            <i class="bi bi-chat-left-text me-2 text-primary"></i>
+            Bình luận & Thảo luận ({{ comments_page.paginator.count }})
+        </h6>
+    </div>
+
+    <div class="card-body p-4">
+        <!-- Form tạo bình luận -->
+        {% if user.is_authenticated %}
+            <form method="POST" action="{% url 'comments:create' slug=document.slug %}" class="mb-4">
+                {% csrf_token %}
+                <div class="mb-2">
+                    <label for="{{ comment_form.content.id_for_label }}" class="form-label small fw-semibold">
+                        Viết bình luận mới
+                    </label>
+                    {{ comment_form.content }}
+                    <div class="form-text small text-muted">Tối đa 2.000 ký tự văn bản thuần túy.</div>
+                </div>
+                <div class="d-flex justify-content-end">
+                    <button type="submit" class="btn btn-primary btn-sm px-3 fw-semibold">
+                        <i class="bi bi-send-fill me-1"></i> Gửi bình luận
+                    </button>
+                </div>
+            </form>
+        {% else %}
+            <div class="alert alert-light border py-3 px-3 small rounded-3 mb-4 d-flex flex-wrap justify-content-between align-items-center gap-2">
+                <span>
+                    <i class="bi bi-info-circle me-1 text-primary"></i>
+                    Bạn cần đăng nhập để tham gia bình luận và thảo luận về tài liệu này.
+                </span>
+                <a href="{% url 'accounts:login' %}?next={{ request.get_full_path|urlencode }}" class="btn btn-outline-primary btn-sm fw-semibold">
+                    Đăng nhập ngay
+                </a>
+            </div>
+        {% endif %}
+
+        <!-- Danh sách bình luận -->
+        {% if comments_page.object_list %}
+            <div class="list-group list-group-flush">
+                {% for comment in comments_page.object_list %}
+                    <div class="list-group-item px-0 py-3 {% if not comment.is_visible %}bg-light-subtle opacity-75{% endif %}">
+                        <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2">
+                            <div class="d-flex align-items-center gap-2">
+                                <span class="fw-semibold small">{{ comment.user.get_display_name }}</span>
+                                <span class="text-muted small">· {{ comment.created_at|date:"d/m/Y H:i" }}</span>
+                                {% if comment.updated_at > comment.created_at %}
+                                    <span class="badge bg-light text-muted border fw-normal">Đã chỉnh sửa</span>
+                                {% endif %}
+                                {% if not comment.is_visible %}
+                                    <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle">Đã bị ẩn</span>
+                                {% endif %}
+                            </div>
+
+                            <div class="d-flex align-items-center gap-1">
+                                {% if user.is_authenticated and comment.user_id == user.id %}
+                                    <a href="{% url 'comments:edit' pk=comment.pk %}" class="btn btn-outline-secondary btn-sm" title="Chỉnh sửa bình luận">
+                                        <i class="bi bi-pencil"></i>
+                                    </a>
+                                    <a href="{% url 'comments:delete' pk=comment.pk %}" class="btn btn-outline-danger btn-sm" title="Xóa bình luận">
+                                        <i class="bi bi-trash"></i>
+                                    </a>
+                                {% elif user.is_authenticated and comment.is_visible %}
+                                    <a href="{% url 'reports:report_comment' pk=comment.pk %}" class="btn btn-outline-warning btn-sm text-dark" title="Báo cáo bình luận vi phạm">
+                                        <i class="bi bi-flag"></i>
+                                    </a>
+                                {% endif %}
+                                {% include 'comments/comment_moderation_actions.html' with comment=comment %}
+                            </div>
+                        </div>
+
+                        <p class="mb-0 small text-secondary" style="white-space: pre-line;">{{ comment.content }}</p>
+                    </div>
+                {% endfor %}
+            </div>
+
+            {% if comments_page.has_other_pages %}
+                <nav aria-label="Phân trang bình luận" class="mt-3">
+                    <ul class="pagination pagination-sm justify-content-center mb-0">
+                        {% if comments_page.has_previous %}
+                            <li class="page-item">
+                                <a class="page-link" href="?cpage={{ comments_page.previous_page_number }}#comments-section">Trước</a>
+                            </li>
+                        {% endif %}
+                        <li class="page-item disabled">
+                            <span class="page-link">Trang {{ comments_page.number }} / {{ comments_page.paginator.num_pages }}</span>
+                        </li>
+                        {% if comments_page.has_next %}
+                            <li class="page-item">
+                                <a class="page-link" href="?cpage={{ comments_page.next_page_number }}#comments-section">Sau</a>
+                            </li>
+                        {% endif %}
+                    </ul>
+                </nav>
+            {% endif %}
+        {% else %}
+            <div class="text-center py-4 text-muted small">
+                <i class="bi bi-chat-dots fs-3 d-block mb-2"></i>
+                Chưa có bình luận nào cho tài liệu này. Hãy là người đầu tiên chia sẻ nhận xét!
+            </div>
+        {% endif %}
+    </div>
+</div>

@@ -1,0 +1,97 @@
+{% extends 'base.html' %}
+
+{% block title %}Quản lý danh mục - DocShare{% endblock %}
+
+{% block content %}
+<nav aria-label="breadcrumb" class="mb-3">
+    <ol class="breadcrumb small">
+        <li class="breadcrumb-item"><a href="{% url 'home' %}" class="text-decoration-none">Trang chủ</a></li>
+        <li class="breadcrumb-item"><a href="{% url 'categories:list' %}" class="text-decoration-none">Danh mục</a></li>
+        <li class="breadcrumb-item active" aria-current="page">Quản lý</li>
+    </ol>
+</nav>
+
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+    <div>
+        <h1 class="h3 fw-bold text-primary mb-1">
+            <i class="bi bi-tags-fill me-2"></i>Quản lý danh mục tài liệu
+        </h1>
+        <p class="text-muted small mb-0">Tạo, chỉnh sửa hoặc vô hiệu hóa/kích hoạt danh mục (không xóa danh mục có tài liệu)</p>
+    </div>
+    <a href="{% url 'categories:create' %}" class="btn btn-primary btn-sm fw-semibold">
+        <i class="bi bi-plus-lg me-1"></i> Tạo danh mục mới
+    </a>
+</div>
+
+<div class="card shadow-sm border rounded-3 overflow-hidden">
+    {% if categories %}
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0 small">
+                <thead class="table-light">
+                    <tr>
+                        <th>Danh mục</th>
+                        <th>Slug</th>
+                        <th class="text-center">Số tài liệu</th>
+                        <th class="text-center">Trạng thái</th>
+                        <th class="text-end">Thao tác</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for cat in categories %}
+                        <tr>
+                            <td>
+                                <div class="d-flex align-items-center gap-2">
+                                    <i class="bi {{ cat.icon|default:'bi-folder' }} text-primary fs-5"></i>
+                                    <div>
+                                        <div class="fw-semibold">{{ cat.name }}</div>
+                                        {% if cat.description %}
+                                            <div class="text-muted text-truncate" style="max-width: 280px;">{{ cat.description }}</div>
+                                        {% endif %}
+                                    </div>
+                                </div>
+                            </td>
+                            <td><code>{{ cat.slug }}</code></td>
+                            <td class="text-center">
+                                <span class="badge bg-light text-dark border">{{ cat.total_docs_count }}</span>
+                            </td>
+                            <td class="text-center">
+                                {% if cat.is_active %}
+                                    <span class="badge bg-success-subtle text-success border border-success-subtle">Đang hoạt động</span>
+                                {% else %}
+                                    <span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle">Đã vô hiệu hóa</span>
+                                {% endif %}
+                            </td>
+                            <td class="text-end">
+                                <div class="d-inline-flex gap-1">
+                                    <a href="{% url 'categories:edit' slug=cat.slug %}" class="btn btn-outline-primary btn-sm" title="Chỉnh sửa">
+                                        <i class="bi bi-pencil"></i> Sửa
+                                    </a>
+                                    <form method="POST" action="{% url 'categories:deactivate' slug=cat.slug %}" class="d-inline">
+                                        {% csrf_token %}
+                                        {% if cat.is_active %}
+                                            <button type="submit" class="btn btn-outline-warning btn-sm text-dark" title="Vô hiệu hóa">
+                                                <i class="bi bi-pause-circle"></i> Ẩn
+                                            </button>
+                                        {% else %}
+                                            <button type="submit" class="btn btn-outline-success btn-sm" title="Kích hoạt lại">
+                                                <i class="bi bi-play-circle"></i> Kích hoạt
+                                            </button>
+                                        {% endif %}
+                                    </form>
+                                </div>
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    {% else %}
+        <div class="p-5 text-center">
+            <i class="bi bi-folder-plus fs-1 text-muted d-block mb-2"></i>
+            <h6 class="fw-bold">Chưa có danh mục nào</h6>
+            <p class="text-muted small mb-3">Hãy tạo danh mục đầu tiên để phân loại tài liệu.</p>
+            <a href="{% url 'categories:create' %}" class="btn btn-primary btn-sm">Tạo danh mục mới</a>
+        </div>
+    {% endif %}
+</div>
+{% endblock %}

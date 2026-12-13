@@ -1,0 +1,73 @@
+{% if rating_stats %}
+<div class="card shadow-sm border rounded-3 mb-3">
+    <div class="card-header bg-white py-3 border-bottom d-flex justify-content-between align-items-center">
+        <h6 class="mb-0 fw-bold">
+            <i class="bi bi-star-fill text-warning me-2"></i>Đánh giá tài liệu
+        </h6>
+        <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle">
+            {% if rating_stats.average %}
+                {{ rating_stats.average }} / 5 ({{ rating_stats.count }})
+            {% else %}
+                Chưa có đánh giá
+            {% endif %}
+        </span>
+    </div>
+    <div class="card-body p-3">
+        <!-- Phân bổ điểm 5 -> 1 sao -->
+        {% if rating_stats.count > 0 %}
+            <div class="mb-3">
+                {% for star, cnt in rating_stats.distribution %}
+                    <div class="d-flex align-items-center gap-2 small mb-1">
+                        <span class="text-muted" style="width: 38px;">{{ star }} <i class="bi bi-star-fill text-warning"></i></span>
+                        <div class="progress flex-grow-1" style="height: 6px;">
+                            <div class="progress-bar bg-warning" role="progressbar" style="width: {% widthratio cnt rating_stats.count 100 %}%"></div>
+                        </div>
+                        <span class="text-muted text-end" style="width: 24px;">{{ cnt }}</span>
+                    </div>
+                {% endfor %}
+            </div>
+        {% endif %}
+
+        {% if can_user_rate %}
+            <form method="POST" action="{% if user_rating %}{% url 'documents:rating_update' slug=document.slug %}{% else %}{% url 'documents:rating_add' slug=document.slug %}{% endif %}" class="mb-2">
+                {% csrf_token %}
+                <label class="form-label small fw-semibold mb-1" for="rating-score">
+                    {% if user_rating %}
+                        Đánh giá của bạn: <strong>{{ user_rating.score }}/5 sao</strong> (Cập nhật):
+                    {% else %}
+                        Chọn mức đánh giá của bạn:
+                    {% endif %}
+                </label>
+                <div class="input-group input-group-sm">
+                    <select name="score" id="rating-score" class="form-select" required>
+                        <option value="">-- Chọn số sao --</option>
+                        <option value="5" {% if user_rating and user_rating.score == 5 %}selected{% endif %}>5 sao - Rất hữu ích</option>
+                        <option value="4" {% if user_rating and user_rating.score == 4 %}selected{% endif %}>4 sao - Hữu ích</option>
+                        <option value="3" {% if user_rating and user_rating.score == 3 %}selected{% endif %}>3 sao - Bình thường</option>
+                        <option value="2" {% if user_rating and user_rating.score == 2 %}selected{% endif %}>2 sao - Chưa tốt</option>
+                        <option value="1" {% if user_rating and user_rating.score == 1 %}selected{% endif %}>1 sao - Kém</option>
+                    </select>
+                    <button type="submit" class="btn btn-warning text-dark fw-semibold">
+                        {% if user_rating %}Cập nhật{% else %}Gửi{% endif %}
+                    </button>
+                </div>
+            </form>
+
+            {% if user_rating %}
+                <form method="POST" action="{% url 'documents:rating_delete' slug=document.slug %}">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-outline-danger btn-sm w-100">
+                        <i class="bi bi-trash me-1"></i> Xóa đánh giá của tôi
+                    </button>
+                </form>
+            {% endif %}
+        {% elif not user.is_authenticated %}
+            <a href="{% url 'accounts:login' %}?next={{ request.get_full_path|urlencode }}" class="btn btn-outline-secondary btn-sm w-100">
+                <i class="bi bi-star me-1"></i> Đăng nhập để đánh giá
+            </a>
+        {% elif is_owner %}
+            <p class="text-muted small mb-0 fst-italic">Bạn không thể tự đánh giá tài liệu của chính mình.</p>
+        {% endif %}
+    </div>
+</div>
+{% endif %}

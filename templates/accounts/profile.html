@@ -1,0 +1,170 @@
+{% extends 'base.html' %}
+
+{% block title %}Hồ sơ cá nhân - {{ profile_user.get_display_name }}{% endblock %}
+
+{% block content %}
+<div class="py-2">
+    <!-- Breadcrumb -->
+    <nav aria-label="breadcrumb" class="mb-3">
+        <ol class="breadcrumb small">
+            <li class="breadcrumb-item"><a href="{% url 'home' %}" class="text-decoration-none">Trang chủ</a></li>
+            <li class="breadcrumb-item active" aria-current="page">Hồ sơ cá nhân</li>
+        </ol>
+    </nav>
+
+    <div class="row g-4">
+        <!-- Cột trái: Thẻ tóm tắt thông tin người dùng -->
+        <div class="col-12 col-md-4">
+            <div class="card shadow-sm border rounded-3 text-center p-4">
+                <div class="mb-3">
+                    {% if profile_user.avatar %}
+                        <img src="{{ profile_user.avatar.url }}" alt="{{ profile_user.get_display_name }}" class="rounded-circle img-thumbnail shadow-sm" style="width: 120px; height: 120px; object-fit: cover;">
+                    {% else %}
+                        <div class="d-inline-flex align-items-center justify-content-center bg-light text-primary rounded-circle border shadow-sm" style="width: 120px; height: 120px;">
+                            <i class="bi bi-person-fill" style="font-size: 3.5rem;"></i>
+                        </div>
+                    {% endif %}
+                </div>
+
+                <h5 class="fw-bold mb-1">{{ profile_user.get_display_name }}</h5>
+                <p class="text-muted small mb-2">@{{ profile_user.username }}</p>
+
+                <!-- Huy hiệu vai trò -->
+                <div class="mb-3">
+                    {% if is_admin %}
+                        <span class="badge bg-danger"><i class="bi bi-shield-shaded me-1"></i>Quản trị viên</span>
+                    {% elif is_moderator %}
+                        <span class="badge bg-warning text-dark"><i class="bi bi-shield-check me-1"></i>Kiểm duyệt viên</span>
+                    {% else %}
+                        <span class="badge bg-secondary"><i class="bi bi-person me-1"></i>Thành viên</span>
+                    {% endif %}
+                </div>
+
+                <!-- Thao tác hồ sơ -->
+                <div class="d-grid gap-2">
+                    <a href="{% url 'accounts:profile_edit' %}" class="btn btn-outline-primary btn-sm">
+                        <i class="bi bi-pencil-square me-1"></i> Chỉnh sửa hồ sơ
+                    </a>
+                    <a href="{% url 'accounts:password_change' %}" class="btn btn-outline-secondary btn-sm">
+                        <i class="bi bi-shield-lock me-1"></i> Đổi mật khẩu
+                    </a>
+                </div>
+
+                <hr class="my-3">
+
+                <div class="text-start small text-muted">
+                    <div class="mb-2">
+                        <i class="bi bi-envelope me-2 text-primary"></i>
+                        <span class="text-truncate d-inline-block align-bottom" style="max-width: 200px;">{{ profile_user.email }}</span>
+                    </div>
+                    <div class="mb-2">
+                        <i class="bi bi-calendar3 me-2 text-primary"></i>
+                        <span>Tham gia: {{ profile_user.date_joined|date:"d/m/Y" }}</span>
+                    </div>
+                    <div>
+                        <i class="bi bi-clock-history me-2 text-primary"></i>
+                        <span>Đăng nhập cuối: {{ profile_user.last_login|date:"d/m/Y H:i"|default:"Vừa đăng nhập" }}</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Cột phải: Thống kê & Chi tiết -->
+        <div class="col-12 col-md-8">
+            <!-- Thống kê hoạt động -->
+            <div class="row g-3 mb-4">
+                <div class="col-6 col-sm-3">
+                    <a href="{% url 'documents:my_list' %}" class="text-decoration-none text-dark">
+                        <div class="card shadow-sm border rounded-3 p-3 text-center bg-white h-100">
+                            <div class="text-primary mb-1">
+                                <i class="bi bi-file-earmark-arrow-up fs-2"></i>
+                            </div>
+                            <h4 class="fw-bold mb-0">{{ stats.uploaded_documents }}</h4>
+                            <div class="text-muted small">Tài liệu đã đăng</div>
+                        </div>
+                    </a>
+                </div>
+                <div class="col-6 col-sm-3">
+                    <a href="{% url 'accounts:favorites' %}" class="text-decoration-none text-dark">
+                        <div class="card shadow-sm border rounded-3 p-3 text-center bg-white h-100">
+                            <div class="text-danger mb-1">
+                                <i class="bi bi-heart-fill fs-2"></i>
+                            </div>
+                            <h4 class="fw-bold mb-0">{{ stats.favorite_documents }}</h4>
+                            <div class="text-muted small">Tài liệu yêu thích</div>
+                        </div>
+                    </a>
+                </div>
+                <div class="col-6 col-sm-3">
+                    <div class="card shadow-sm border rounded-3 p-3 text-center bg-white h-100">
+                        <div class="text-success mb-1">
+                            <i class="bi bi-cloud-arrow-down fs-2"></i>
+                        </div>
+                        <h4 class="fw-bold mb-0">{{ stats.downloads_received }}</h4>
+                        <div class="text-muted small">Lượt tải tài liệu của bạn</div>
+                    </div>
+                </div>
+                <div class="col-6 col-sm-3">
+                    <div class="card shadow-sm border rounded-3 p-3 text-center bg-white h-100">
+                        <div class="text-info mb-1">
+                            <i class="bi bi-download fs-2"></i>
+                        </div>
+                        <h4 class="fw-bold mb-0">{{ stats.downloads_made }}</h4>
+                        <div class="text-muted small">Tài liệu bạn đã tải</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Giới thiệu bản thân -->
+            <div class="card shadow-sm border rounded-3 mb-4">
+                <div class="card-header bg-white py-3 border-bottom d-flex align-items-center">
+                    <i class="bi bi-info-circle me-2 text-primary"></i>
+                    <h6 class="mb-0 fw-bold">Giới thiệu bản thân</h6>
+                </div>
+                <div class="card-body">
+                    {% if profile_user.bio %}
+                        <p class="mb-0 text-secondary" style="white-space: pre-line;">{{ profile_user.bio }}</p>
+                    {% else %}
+                        <p class="text-muted mb-0 fst-italic">
+                            Chưa cập nhật tiểu sử bản thân. 
+                            <a href="{% url 'accounts:profile_edit' %}" class="text-decoration-none">Cập nhật ngay</a> để mọi người hiểu rõ hơn về bạn.
+                        </p>
+                    {% endif %}
+                </div>
+            </div>
+
+            <!-- Thông tin tài khoản -->
+            <div class="card shadow-sm border rounded-3">
+                <div class="card-header bg-white py-3 border-bottom d-flex align-items-center">
+                    <i class="bi bi-shield-check me-2 text-primary"></i>
+                    <h6 class="mb-0 fw-bold">Trạng thái bảo mật & Quyền hạn</h6>
+                </div>
+                <div class="card-body p-0">
+                    <ul class="list-group list-group-flush small">
+                        <li class="list-group-item d-flex justify-content-between align-items-center py-3">
+                            <div>
+                                <div class="fw-semibold">Trạng thái tài khoản</div>
+                                <div class="text-muted">Tài khoản được kích hoạt và hoạt động bình thường</div>
+                            </div>
+                            <span class="badge bg-success-subtle text-success border border-success-subtle px-2 py-1">Đang kích hoạt</span>
+                        </li>
+                        <li class="list-group-item d-flex justify-content-between align-items-center py-3">
+                            <div>
+                                <div class="fw-semibold">Loại tài khoản</div>
+                                <div class="text-muted">Phân quyền thao tác trong hệ thống DocShare</div>
+                            </div>
+                            {% if profile_user.is_superuser %}
+                                <span class="badge bg-danger-subtle text-danger border border-danger-subtle px-2 py-1">Superuser (Toàn quyền)</span>
+                            {% elif profile_user.is_staff %}
+                                <span class="badge bg-primary-subtle text-primary border border-primary-subtle px-2 py-1">Nhân sự quản trị (Staff)</span>
+                            {% else %}
+                                <span class="badge bg-light text-dark border px-2 py-1">Người dùng chuẩn</span>
+                            {% endif %}
+                        </li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

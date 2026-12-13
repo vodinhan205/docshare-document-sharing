@@ -1,0 +1,33 @@
+{% extends 'base.html' %}
+
+{% block title %}Xác nhận xóa bình luận - DocShare{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center my-4">
+    <div class="col-12 col-md-7 col-lg-5">
+        <div class="card shadow-sm border border-danger-subtle rounded-3">
+            <div class="card-header bg-danger-subtle text-danger py-3 border-bottom border-danger-subtle d-flex align-items-center">
+                <i class="bi bi-exclamation-triangle-fill me-2 fs-5"></i>
+                <h5 class="mb-0 fw-bold">Xác nhận xóa bình luận</h5>
+            </div>
+            <div class="card-body p-4">
+                <p class="mb-3">Bạn có chắc chắn muốn xóa bình luận này không? Hành động này không thể hoàn tác.</p>
+                <div class="p-3 bg-light rounded-3 border mb-4 small">
+                    <div class="text-muted mb-1">Tài liệu: <strong>{{ document.title }}</strong></div>
+                    <div class="text-secondary" style="white-space: pre-line;">{{ comment.content }}</div>
+                </div>
+
+                <form method="POST" action="{% url 'comments:delete' pk=comment.pk %}">
+                    {% csrf_token %}
+                    <div class="d-flex justify-content-end gap-2">
+                        <a href="{% url 'documents:detail' slug=document.slug %}" class="btn btn-outline-secondary">Quay lại</a>
+                        <button type="submit" class="btn btn-danger px-4 fw-semibold">
+                            <i class="bi bi-trash-fill me-1"></i> Xác nhận xóa
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

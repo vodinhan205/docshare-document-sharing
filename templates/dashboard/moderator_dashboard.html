@@ -1,0 +1,395 @@
+{% extends 'base.html' %}
+
+{% block title %}Moderator Dashboard - DocShare{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
+    <div>
+        <h1 class="h3 fw-bold mb-1">
+            <i class="bi bi-shield-check text-warning me-2"></i>Moderator Dashboard — Bảng điều phối kiểm duyệt
+        </h1>
+        <p class="text-muted mb-0">Theo dõi tài liệu chờ duyệt, báo cáo vi phạm đang mở và bình luận bị ẩn.</p>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+        {% if user.is_superuser or perms.documents.can_moderate_document %}
+            <a href="{% url 'moderation:list' %}" class="btn btn-warning btn-sm text-dark fw-semibold">
+                <i class="bi bi-check2-square me-1"></i>Hàng đợi kiểm duyệt tài liệu
+            </a>
+        {% endif %}
+        {% if user.is_superuser or perms.documents.can_manage_report %}
+            <a href="{% url 'reports:list' %}" class="btn btn-outline-danger btn-sm">
+                <i class="bi bi-flag-fill me-1"></i>Quản lý báo cáo vi phạm
+            </a>
+        {% endif %}
+    </div>
+</div>
+
+<!-- KPI hàng đợi kiểm duyệt -->
+<div class="row g-3 mb-4">
+    <div class="col-6 col-lg-3">
+        <div class="card border-0 shadow-sm h-100 border-start border-4 border-warning">
+            <div class="card-body">
+                <div class="text-muted small fw-semibold">Tài liệu Chờ duyệt</div>
+                <div class="fs-3 fw-bold text-warning-emphasis mt-1">{{ summary.pending_documents_count }}</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="card border-0 shadow-sm h-100 border-start border-4 border-danger">
+            <div class="card-body">
+                <div class="text-muted small fw-semibold">Báo cáo Chờ xử lý</div>
+                <div class="fs-3 fw-bold text-danger mt-1">{{ summary.pending_reports_count }}</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="card border-0 shadow-sm h-100 border-start border-4 border-info">
+            <div class="card-body">
+                <div class="text-muted small fw-semibold">Báo cáo Đang xem xét</div>
+                <div class="fs-3 fw-bold text-info-emphasis mt-1">{{ summary.reviewing_reports_count }}</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="card border-0 shadow-sm h-100 border-start border-4 border-secondary">
+            <div class="card-body">
+                <div class="text-muted small fw-semibold">Bình luận đang bị ẩn</div>
+                <div class="fs-3 fw-bold text-secondary mt-1">{{ summary.hidden_comments_count }}</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 1. Tài liệu chờ duyệt gần đây -->
+<div class="card border-0 shadow-sm mb-4">
+    <div class="card-header bg-white d-flex justify-content-between align-items-center">
+        <h2 class="h6 fw-semibold mb-0">Tài liệu đang chờ kiểm duyệt ({{ summary.pending_documents_count }})</h2>
+        {% if user.is_superuser or perms.documents.can_moderate_document %}
+            <a href="{% url 'moderation:list' %}?status=pending" class="btn btn-sm btn-outline-primary">Mở trang kiểm duyệt</a>
+        {% endif %}
+    </div>
+    <div class="card-body p-0">
+        {% if pending_documents_page.object_list %}
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Tiêu đề tài liệu</th>
+                            <th>Danh mục</th>
+                            <th>Người tải lên</th>
+                            <th>Hiển thị</th>
+                            <th>Ngày tải</th>
+                            <th class="text-end">Thao tác</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for doc in pending_documents_page.object_list %}
+                            <tr>
+                                <td class="fw-medium">{{ doc.title|truncatechars:50 }}</td>
+                                <td><span class="badge bg-light text-dark border">{{ doc.category.name }}</span></td>
+                                <td class="small">{{ doc.uploader.username }}</td>
+                                <td><span class="badge bg-secondary-subtle text-secondary">{{ doc.get_visibility_display }}</span></td>
+                                <td class="small text-muted">{{ doc.created_at|date:"d/m/Y H:i" }}</td>
+                                <td class="text-end">
+                                    {% if user.is_superuser or perms.documents.can_moderate_document %}
+                                        <a href="{% url 'moderation:detail' doc.slug %}" class="btn btn-sm btn-outline-warning text-dark">
+                                            Xem &amp; Duyệt
+                                        </a>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% if pending_documents_page.has_other_pages %}
+                <div class="p-3 border-top d-flex justify-content-between align-items-center small">
+                    <span>Trang {{ pending_documents_page.number }} / {{ pending_documents_page.paginator.num_pages }}</span>
+                    <div class="btn-group btn-group-sm">
+                        {% if pending_documents_page.has_previous %}
+                            <a class="btn btn-outline-secondary" href="?doc_page={{ pending_documents_page.previous_page_number }}">Trước</a>
+                        {% endif %}
+                        {% if pending_documents_page.has_next %}
+                            <a class="btn btn-outline-secondary" href="?doc_page={{ pending_documents_page.next_page_number }}">Sau</a>
+                        {% endif %}
+                    </div>
+                </div>
+            {% endif %}
+        {% else %}
+            <p class="text-muted text-center py-4 mb-0">Không có tài liệu nào đang chờ kiểm duyệt.</p>
+        {% endif %}
+    </div>
+</div>
+
+<!-- 2. Báo cáo vi phạm Chờ xử lý & Đang xem xét -->
+<div class="row g-3 mb-4">
+    <div class="col-12 col-lg-6">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-header bg-white d-flex justify-content-between align-items-center">
+                <h2 class="h6 fw-semibold mb-0">Báo cáo Chờ xử lý ({{ summary.pending_reports_count }})</h2>
+                {% if user.is_superuser or perms.documents.can_manage_report %}
+                    <a href="{% url 'reports:list' %}?status=pending" class="btn btn-link btn-sm text-decoration-none p-0">Xem tất cả</a>
+                {% endif %}
+            </div>
+            <div class="card-body p-0">
+                {% if pending_reports_page.object_list %}
+                    <div class="table-responsive">
+                        <table class="table table-sm table-hover align-middle mb-0">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>#</th>
+                                    <th>Đối tượng</th>
+                                    <th>Lý do</th>
+                                    <th>Người báo cáo</th>
+                                    <th class="text-end">Chi tiết</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for rep in pending_reports_page.object_list %}
+                                    <tr>
+                                        <td>#{{ rep.pk }}</td>
+                                        <td class="small">
+                                            {% if rep.document %}
+                                                Tài liệu: {{ rep.document.title|truncatechars:28 }}
+                                            {% else %}
+                                                Bình luận #{{ rep.comment_id }}
+                                            {% endif %}
+                                        </td>
+                                        <td class="small">{{ rep.get_reason_display }}</td>
+                                        <td class="small">{{ rep.reporter.username }}</td>
+                                        <td class="text-end">
+                                            {% if user.is_superuser or perms.documents.can_manage_report %}
+                                                <a href="{% url 'reports:detail' rep.pk %}" class="btn btn-sm btn-outline-danger">Xử lý</a>
+                                            {% endif %}
+                                        </td>
+                                    </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                    {% if pending_reports_page.has_other_pages %}
+                        <div class="p-2 border-top d-flex justify-content-between align-items-center small">
+                            <span>Trang {{ pending_reports_page.number }} / {{ pending_reports_page.paginator.num_pages }}</span>
+                            <div class="btn-group btn-group-sm">
+                                {% if pending_reports_page.has_previous %}
+                                    <a class="btn btn-outline-secondary" href="?rep_page={{ pending_reports_page.previous_page_number }}">Trước</a>
+                                {% endif %}
+                                {% if pending_reports_page.has_next %}
+                                    <a class="btn btn-outline-secondary" href="?rep_page={{ pending_reports_page.next_page_number }}">Sau</a>
+                                {% endif %}
+                            </div>
+                        </div>
+                    {% endif %}
+                {% else %}
+                    <p class="text-muted text-center py-4 mb-0">Không có báo cáo nào đang chờ xử lý.</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <div class="col-12 col-lg-6">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-header bg-white d-flex justify-content-between align-items-center">
+                <h2 class="h6 fw-semibold mb-0">Báo cáo Đang xem xét ({{ summary.reviewing_reports_count }})</h2>
+                {% if user.is_superuser or perms.documents.can_manage_report %}
+                    <a href="{% url 'reports:list' %}?status=reviewing" class="btn btn-link btn-sm text-decoration-none p-0">Xem tất cả</a>
+                {% endif %}
+            </div>
+            <div class="card-body p-0">
+                {% if reviewing_reports_page.object_list %}
+                    <div class="table-responsive">
+                        <table class="table table-sm table-hover align-middle mb-0">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>#</th>
+                                    <th>Đối tượng</th>
+                                    <th>Người xử lý</th>
+                                    <th class="text-end">Chi tiết</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for rep in reviewing_reports_page.object_list %}
+                                    <tr>
+                                        <td>#{{ rep.pk }}</td>
+                                        <td class="small">
+                                            {% if rep.document %}
+                                                Tài liệu: {{ rep.document.title|truncatechars:30 }}
+                                            {% else %}
+                                                Bình luận #{{ rep.comment_id }}
+                                            {% endif %}
+                                        </td>
+                                        <td class="small">{{ rep.reviewed_by.username|default:"—" }}</td>
+                                        <td class="text-end">
+                                            {% if user.is_superuser or perms.documents.can_manage_report %}
+                                                <a href="{% url 'reports:detail' rep.pk %}" class="btn btn-sm btn-outline-info">Tiếp tục</a>
+                                            {% endif %}
+                                        </td>
+                                    </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                    {% if reviewing_reports_page.has_other_pages %}
+                        <div class="p-2 border-top d-flex justify-content-between align-items-center small">
+                            <span>Trang {{ reviewing_reports_page.number }} / {{ reviewing_reports_page.paginator.num_pages }}</span>
+                            <div class="btn-group btn-group-sm">
+                                {% if reviewing_reports_page.has_previous %}
+                                    <a class="btn btn-outline-secondary" href="?rev_page={{ reviewing_reports_page.previous_page_number }}">Trước</a>
+                                {% endif %}
+                                {% if reviewing_reports_page.has_next %}
+                                    <a class="btn btn-outline-secondary" href="?rev_page={{ reviewing_reports_page.next_page_number }}">Sau</a>
+                                {% endif %}
+                            </div>
+                        </div>
+                    {% endif %}
+                {% else %}
+                    <p class="text-muted text-center py-4 mb-0">Không có báo cáo nào đang xem xét.</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 3. Bình luận đang bị ẩn -->
+<div class="card border-0 shadow-sm mb-4">
+    <div class="card-header bg-white">
+        <h2 class="h6 fw-semibold mb-0">Bình luận đang bị ẩn ({{ summary.hidden_comments_count }})</h2>
+    </div>
+    <div class="card-body p-0">
+        {% if hidden_comments_page.object_list %}
+            <div class="table-responsive">
+                <table class="table table-sm table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>#</th>
+                            <th>Tác giả</th>
+                            <th>Nội dung</th>
+                            <th>Thuộc tài liệu</th>
+                            <th class="text-end">Xem trong tài liệu</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for cmt in hidden_comments_page.object_list %}
+                            <tr>
+                                <td>#{{ cmt.pk }}</td>
+                                <td class="small">{{ cmt.user.username }}</td>
+                                <td class="small">{{ cmt.content|truncatechars:60 }}</td>
+                                <td class="small">{{ cmt.document.title|truncatechars:35 }}</td>
+                                <td class="text-end">
+                                    <a href="{% url 'documents:detail' cmt.document.slug %}" class="btn btn-sm btn-outline-secondary">
+                                        Mở tài liệu
+                                    </a>
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% if hidden_comments_page.has_other_pages %}
+                <div class="p-3 border-top d-flex justify-content-between align-items-center small">
+                    <span>Trang {{ hidden_comments_page.number }} / {{ hidden_comments_page.paginator.num_pages }}</span>
+                    <div class="btn-group btn-group-sm">
+                        {% if hidden_comments_page.has_previous %}
+                            <a class="btn btn-outline-secondary" href="?cmt_page={{ hidden_comments_page.previous_page_number }}">Trước</a>
+                        {% endif %}
+                        {% if hidden_comments_page.has_next %}
+                            <a class="btn btn-outline-secondary" href="?cmt_page={{ hidden_comments_page.next_page_number }}">Sau</a>
+                        {% endif %}
+                    </div>
+                </div>
+            {% endif %}
+        {% else %}
+            <p class="text-muted text-center py-4 mb-0">Hiện không có bình luận nào đang bị ẩn.</p>
+        {% endif %}
+    </div>
+</div>
+
+<!-- 4. Lịch sử kiểm duyệt gần đây -->
+<div class="row g-3">
+    <div class="col-12 col-lg-6">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-header bg-white">
+                <h2 class="h6 fw-semibold mb-0">Tài liệu đã kiểm duyệt gần đây</h2>
+            </div>
+            <div class="card-body p-0">
+                {% if recent_moderated_documents %}
+                    <div class="table-responsive">
+                        <table class="table table-sm table-hover align-middle mb-0">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>Tài liệu</th>
+                                    <th>Kết quả</th>
+                                    <th>Người duyệt</th>
+                                    <th class="text-end">Thời điểm</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for doc in recent_moderated_documents %}
+                                    <tr>
+                                        <td>
+                                            <a href="{% url 'moderation:detail' doc.slug %}" class="text-decoration-none">
+                                                {{ doc.title|truncatechars:35 }}
+                                            </a>
+                                        </td>
+                                        <td>
+                                            {% if doc.status == 'approved' %}
+                                                <span class="badge bg-success-subtle text-success">Đã duyệt</span>
+                                            {% else %}
+                                                <span class="badge bg-danger-subtle text-danger">Từ chối</span>
+                                            {% endif %}
+                                        </td>
+                                        <td class="small">{{ doc.reviewed_by.username|default:"—" }}</td>
+                                        <td class="text-end small text-muted">{{ doc.reviewed_at|date:"d/m H:i" }}</td>
+                                    </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                {% else %}
+                    <p class="text-muted text-center py-4 mb-0">Chưa có tài liệu nào được kiểm duyệt gần đây.</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <div class="col-12 col-lg-6">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-header bg-white">
+                <h2 class="h6 fw-semibold mb-0">Báo cáo đã xử lý gần đây</h2>
+            </div>
+            <div class="card-body p-0">
+                {% if recent_resolved_reports %}
+                    <div class="table-responsive">
+                        <table class="table table-sm table-hover align-middle mb-0">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>#</th>
+                                    <th>Kết quả</th>
+                                    <th>Người xử lý</th>
+                                    <th class="text-end">Thời điểm</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for rep in recent_resolved_reports %}
+                                    <tr>
+                                        <td>
+                                            <a href="{% url 'reports:detail' rep.pk %}" class="text-decoration-none">#{{ rep.pk }}</a>
+                                        </td>
+                                        <td>
+                                            <span class="badge bg-light text-dark border">{{ rep.get_status_display }}</span>
+                                        </td>
+                                        <td class="small">{{ rep.reviewed_by.username|default:"—" }}</td>
+                                        <td class="text-end small text-muted">{{ rep.reviewed_at|date:"d/m H:i" }}</td>
+                                    </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                {% else %}
+                    <p class="text-muted text-center py-4 mb-0">Chưa có báo cáo nào được xử lý xong.</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

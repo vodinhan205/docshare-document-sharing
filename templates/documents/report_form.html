@@ -1,0 +1,67 @@
+{% extends 'base.html' %}
+
+{% block title %}Báo cáo vi phạm - DocShare{% endblock %}
+
+{% block content %}
+<nav aria-label="breadcrumb" class="mb-3">
+    <ol class="breadcrumb small">
+        <li class="breadcrumb-item"><a href="{% url 'home' %}" class="text-decoration-none">Trang chủ</a></li>
+        <li class="breadcrumb-item"><a href="{% url 'documents:detail' slug=document.slug %}" class="text-decoration-none text-truncate" style="max-width: 200px;">{{ document.title }}</a></li>
+        <li class="breadcrumb-item active" aria-current="page">Báo cáo vi phạm</li>
+    </ol>
+</nav>
+
+<div class="row justify-content-center">
+    <div class="col-12 col-md-8 col-lg-6">
+        <div class="card shadow-sm border border-warning-subtle rounded-3">
+            <div class="card-header bg-warning-subtle text-warning-emphasis py-3 border-bottom border-warning-subtle d-flex align-items-center">
+                <i class="bi bi-flag-fill me-2 fs-5"></i>
+                <h5 class="mb-0 fw-bold">
+                    {% if target_type == 'document' %}Báo cáo vi phạm tài liệu{% else %}Báo cáo vi phạm bình luận{% endif %}
+                </h5>
+            </div>
+            <div class="card-body p-4">
+                <div class="p-3 bg-light rounded-3 border mb-3 small">
+                    {% if target_type == 'document' %}
+                        <div class="text-muted">Tài liệu bị báo cáo:</div>
+                        <div class="fw-bold">{{ document.title }}</div>
+                    {% else %}
+                        <div class="text-muted mb-1">Bình luận của <strong>{{ comment.user.get_display_name }}</strong> trên tài liệu <strong>{{ document.title }}</strong>:</div>
+                        <div class="text-secondary" style="white-space: pre-line;">{{ comment.content }}</div>
+                    {% endif %}
+                </div>
+
+                <form method="POST" novalidate>
+                    {% csrf_token %}
+                    <div class="mb-3">
+                        <label for="{{ form.reason.id_for_label }}" class="form-label small fw-semibold">
+                            {{ form.reason.label }} <span class="text-danger">*</span>
+                        </label>
+                        {{ form.reason }}
+                        {% if form.reason.errors %}
+                            <div class="invalid-feedback d-block small mt-1">{{ form.reason.errors.0 }}</div>
+                        {% endif %}
+                    </div>
+
+                    <div class="mb-4">
+                        <label for="{{ form.description.id_for_label }}" class="form-label small fw-semibold">
+                            {{ form.description.label }}
+                        </label>
+                        {{ form.description }}
+                        {% if form.description.errors %}
+                            <div class="invalid-feedback d-block small mt-1">{{ form.description.errors.0 }}</div>
+                        {% endif %}
+                    </div>
+
+                    <div class="d-flex justify-content-end gap-2">
+                        <a href="{% url 'documents:detail' slug=document.slug %}" class="btn btn-outline-secondary">Hủy bỏ</a>
+                        <button type="submit" class="btn btn-warning text-dark px-4 fw-semibold">
+                            <i class="bi bi-flag-fill me-1"></i> Gửi báo cáo
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

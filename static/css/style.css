@@ -1,0 +1,57 @@
+/*
+ * DocShare - Custom Styling (Academic Utility Design System)
+ * Palette based on DESIGN.md
+ */
+
+:root {
+    --ds-primary: #004ac6;
+    --ds-primary-hover: #003ea8;
+    --ds-surface: #f8f9ff;
+    --ds-text: #121c2a;
+    --ds-muted: #555f6d;
+    --ds-border: #e5e7eb;
+}
+
+body {
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+    color: var(--ds-text);
+    background-color: #f9fafb !important;
+}
+
+/* Navbar */
+.navbar-brand {
+    letter-spacing: -0.02em;
+}
+
+/* Card utility */
+.card {
+    border-color: var(--ds-border);
+    transition: border-color 0.15s ease-in-out;
+}
+
+.card:hover {
+    border-color: #cbd5e1;
+}
+
+/* Buttons */
+.btn {
+    border-radius: 4px;
+    font-weight: 500;
+}
+
+/* Form controls */
+.form-control, .form-select {
+    border-radius: 4px;
+    border-color: #d1d5db;
+}
+
+.form-control:focus, .form-select:focus {
+    border-color: var(--ds-primary);
+    box-shadow: 0 0 0 1px var(--ds-primary);
+}
+
+/* Badges */
+.badge {
+    border-radius: 4px;
+    font-weight: 500;
+}

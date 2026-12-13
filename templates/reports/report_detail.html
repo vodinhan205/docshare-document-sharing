@@ -1,0 +1,108 @@
+{% extends 'base.html' %}
+
+{% block title %}Xử lý báo cáo #{{ report.pk }} - DocShare{% endblock %}
+
+{% block content %}
+<nav aria-label="breadcrumb" class="mb-3">
+    <ol class="breadcrumb small">
+        <li class="breadcrumb-item"><a href="{% url 'reports:list' %}" class="text-decoration-none">Quản lý báo cáo</a></li>
+        <li class="breadcrumb-item active" aria-current="page">Báo cáo #{{ report.pk }}</li>
+    </ol>
+</nav>
+
+<div class="row g-4">
+    <div class="col-12 col-lg-7">
+        <div class="card shadow-sm border rounded-3">
+            <div class="card-header bg-white py-3 border-bottom d-flex justify-content-between align-items-center">
+                <h5 class="mb-0 fw-bold">Chi tiết báo cáo #{{ report.pk }}</h5>
+                <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle">{{ report.get_status_display }}</span>
+            </div>
+            <div class="card-body p-4 small">
+                <div class="mb-3">
+                    <div class="text-muted">Người gửi báo cáo:</div>
+                    <div class="fw-semibold">{{ report.reporter.get_display_name }} (@{{ report.reporter.username }}) · {{ report.created_at|date:"d/m/Y H:i" }}</div>
+                </div>
+                <div class="mb-3">
+                    <div class="text-muted">Lý do:</div>
+                    <div class="fw-semibold text-danger">{{ report.get_reason_display }}</div>
+                </div>
+                <div class="mb-3">
+                    <div class="text-muted">Mô tả chi tiết:</div>
+                    <div class="p-3 bg-light rounded-3 border" style="white-space: pre-line;">{{ report.description|default:"Không có mô tả bổ sung." }}</div>
+                </div>
+                <div class="mb-3">
+                    <div class="text-muted">Đối tượng bị báo cáo:</div>
+                    {% if report.document %}
+                        <div class="p-3 bg-light rounded-3 border">
+                            <span class="badge bg-primary me-1">Tài liệu</span>
+                            <strong>{{ report.document.title }}</strong>
+                            <div class="mt-2">
+                                <a href="{% url 'moderation:detail' slug=report.document.slug %}" class="btn btn-outline-primary btn-sm">
+                                    Mở trang kiểm duyệt tài liệu
+                                </a>
+                            </div>
+                        </div>
+                    {% elif report.comment %}
+                        <div class="p-3 bg-light rounded-3 border">
+                            <span class="badge bg-info text-dark me-1">Bình luận</span>
+                            <strong>{{ report.comment.user.get_display_name }}</strong>
+                            <p class="mt-2 mb-2 text-secondary" style="white-space: pre-line;">{{ report.comment.content }}</p>
+                            <a href="{% url 'documents:detail' slug=report.comment.document.slug %}#comments-section" class="btn btn-outline-primary btn-sm">
+                                Mở trang tài liệu chứa bình luận
+                            </a>
+                        </div>
+                    {% endif %}
+                </div>
+                {% if report.reviewed_by %}
+                    <div class="border-top pt-3 text-muted">
+                        Cập nhật lần cuối bởi <strong>{{ report.reviewed_by.get_display_name }}</strong> lúc {{ report.reviewed_at|date:"d/m/Y H:i" }}.
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <div class="col-12 col-lg-5">
+        <div class="card shadow-sm border rounded-3">
+            <div class="card-header bg-white py-3 border-bottom">
+                <h6 class="mb-0 fw-bold">Cập nhật trạng thái xử lý</h6>
+            </div>
+            <div class="card-body p-4">
+                {% if is_self_report %}
+                    <div class="alert alert-warning small mb-0">
+                        <i class="bi bi-shield-exclamation me-1"></i>
+                        Bạn là người gửi báo cáo này nên không được phép tự xử lý (nguyên tắc tránh xung đột lợi ích).
+                    </div>
+                {% elif report.is_terminal %}
+                    <div class="alert alert-secondary small mb-0">
+                        <i class="bi bi-lock-fill me-1"></i>
+                        Báo cáo đã ở trạng thái kết thúc (<strong>{{ report.get_status_display }}</strong>) và không thể xử lý lại.
+                        {% if report.resolution_note %}
+                            <div class="mt-2 pt-2 border-top"><strong>Ghi chú xử lý:</strong> {{ report.resolution_note }}</div>
+                        {% endif %}
+                    </div>
+                {% else %}
+                    <div class="alert alert-light border small mb-3">
+                        <i class="bi bi-info-circle me-1 text-primary"></i>
+                        Việc cập nhật trạng thái báo cáo không tự động ẩn hoặc xóa nội dung bị báo cáo. Hãy dùng luồng kiểm duyệt tài liệu/bình luận riêng nếu cần.
+                    </div>
+                    <form method="POST" action="{% url 'reports:update' pk=report.pk %}">
+                        {% csrf_token %}
+                        <div class="mb-3">
+                            <label for="{{ form.status.id_for_label }}" class="form-label small fw-semibold">{{ form.status.label }}</label>
+                            {{ form.status }}
+                        </div>
+                        <div class="mb-4">
+                            <label for="{{ form.resolution_note.id_for_label }}" class="form-label small fw-semibold">{{ form.resolution_note.label }}</label>
+                            {{ form.resolution_note }}
+                        </div>
+                        <button type="submit" class="btn btn-primary w-100 fw-semibold">
+                            <i class="bi bi-check2-circle me-1"></i> Lưu kết quả xử lý
+                        </button>
+                    </form>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

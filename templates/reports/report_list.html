@@ -1,0 +1,82 @@
+{% extends 'base.html' %}
+
+{% block title %}Quản lý báo cáo vi phạm - DocShare{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+    <div>
+        <h1 class="h3 fw-bold text-primary mb-1">
+            <i class="bi bi-flag-fill text-danger me-2"></i>Quản lý báo cáo vi phạm
+        </h1>
+        <p class="text-muted small mb-0">Hiện có <strong>{{ pending_count }}</strong> báo cáo đang chờ xử lý</p>
+    </div>
+
+    <div class="btn-group btn-group-sm" role="group">
+        <a href="?status=pending" class="btn {% if status_filter == 'pending' %}btn-primary{% else %}btn-outline-primary{% endif %}">Chờ xử lý</a>
+        <a href="?status=reviewing" class="btn {% if status_filter == 'reviewing' %}btn-primary{% else %}btn-outline-primary{% endif %}">Đang xem xét</a>
+        <a href="?status=resolved" class="btn {% if status_filter == 'resolved' %}btn-primary{% else %}btn-outline-primary{% endif %}">Đã xử lý</a>
+        <a href="?status=dismissed" class="btn {% if status_filter == 'dismissed' %}btn-primary{% else %}btn-outline-primary{% endif %}">Bỏ qua</a>
+        <a href="?status=all" class="btn {% if status_filter == 'all' %}btn-primary{% else %}btn-outline-primary{% endif %}">Tất cả</a>
+    </div>
+</div>
+
+<div class="card shadow-sm border rounded-3 overflow-hidden mb-4">
+    {% if reports %}
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0 small">
+                <thead class="table-light">
+                    <tr>
+                        <th>#</th>
+                        <th>Đối tượng</th>
+                        <th>Người báo cáo</th>
+                        <th>Lý do</th>
+                        <th class="text-center">Trạng thái</th>
+                        <th>Ngày gửi</th>
+                        <th class="text-end">Thao tác</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for rep in reports %}
+                        <tr>
+                            <td>#{{ rep.pk }}</td>
+                            <td>
+                                {% if rep.document %}
+                                    <span class="badge bg-primary-subtle text-primary border border-primary-subtle me-1">Tài liệu</span>
+                                    <span class="fw-semibold">{{ rep.document.title|truncatechars:45 }}</span>
+                                {% elif rep.comment %}
+                                    <span class="badge bg-info-subtle text-info-emphasis border border-info-subtle me-1">Bình luận</span>
+                                    <span>{{ rep.comment.content|truncatechars:45 }}</span>
+                                {% endif %}
+                            </td>
+                            <td>{{ rep.reporter.get_display_name }}</td>
+                            <td>{{ rep.get_reason_display }}</td>
+                            <td class="text-center">
+                                {% if rep.status == 'resolved' %}
+                                    <span class="badge bg-success-subtle text-success border border-success-subtle">Đã xử lý</span>
+                                {% elif rep.status == 'dismissed' %}
+                                    <span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle">Bỏ qua</span>
+                                {% elif rep.status == 'reviewing' %}
+                                    <span class="badge bg-info-subtle text-info-emphasis border border-info-subtle">Đang xem xét</span>
+                                {% else %}
+                                    <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle">Chờ xử lý</span>
+                                {% endif %}
+                            </td>
+                            <td class="text-muted">{{ rep.created_at|date:"d/m/Y H:i" }}</td>
+                            <td class="text-end">
+                                <a href="{% url 'reports:detail' pk=rep.pk %}" class="btn btn-outline-primary btn-sm">
+                                    <i class="bi bi-eye me-1"></i> Xử lý
+                                </a>
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    {% else %}
+        <div class="p-5 text-center">
+            <i class="bi bi-check2-circle fs-1 text-muted d-block mb-2"></i>
+            <h5 class="fw-bold">Không có báo cáo nào trong danh sách này</h5>
+        </div>
+    {% endif %}
+</div>
+{% endblock %}

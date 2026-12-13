@@ -1,0 +1,36 @@
+{% extends 'base.html' %}
+
+{% block title %}Xác nhận xóa tài liệu - DocShare{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center my-4">
+    <div class="col-12 col-md-7 col-lg-5">
+        <div class="card shadow-sm border border-danger-subtle rounded-3">
+            <div class="card-header bg-danger-subtle text-danger py-3 border-bottom border-danger-subtle d-flex align-items-center">
+                <i class="bi bi-exclamation-triangle-fill me-2 fs-5"></i>
+                <h5 class="mb-0 fw-bold">Xác nhận xóa tài liệu</h5>
+            </div>
+            <div class="card-body p-4">
+                <p class="mb-3">
+                    Bạn có chắc chắn muốn xóa vĩnh viễn tài liệu sau đây không? Hành động này không thể hoàn tác.
+                </p>
+                <div class="p-3 bg-light rounded-3 border mb-4 small">
+                    <div class="fw-bold mb-1">{{ document.title }}</div>
+                    <div class="text-muted">Tệp: {{ document.original_filename }} ({{ document.file_size|filesizeformat }})</div>
+                    <div class="text-muted">Danh mục: {{ document.category.name }}</div>
+                </div>
+
+                <form method="POST" action="{% url 'documents:delete' slug=document.slug %}">
+                    {% csrf_token %}
+                    <div class="d-flex justify-content-end gap-2">
+                        <a href="{% url 'documents:detail' slug=document.slug %}" class="btn btn-outline-secondary">Quay lại</a>
+                        <button type="submit" class="btn btn-danger px-4 fw-semibold">
+                            <i class="bi bi-trash-fill me-1"></i> Xác nhận xóa
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

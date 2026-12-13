@@ -1,0 +1,89 @@
+{% extends 'base.html' %}
+
+{% block title %}Trang chủ - DocShare{% endblock %}
+
+{% block content %}
+<div class="hero-section text-center py-5 px-3 mb-4 bg-white rounded shadow-sm border">
+    <h1 class="display-5 fw-bold text-primary mb-3">
+        <i class="bi bi-journal-bookmark-fill me-2"></i>DocShare
+    </h1>
+    <p class="lead text-secondary mx-auto mb-4" style="max-width: 650px;">
+        Nền tảng chia sẻ và lưu trữ tài liệu học tập, đồ án, đề cương và giáo trình dành cho sinh viên và giảng viên ngành Công nghệ Thông tin.
+    </p>
+
+    <!-- Search box -->
+    <div class="row justify-content-center mb-4">
+        <div class="col-md-8 col-lg-6">
+            <form class="input-group input-group-lg shadow-sm" method="GET" action="{% url 'documents:search' %}" aria-label="Tìm kiếm tài liệu">
+                <input type="text" name="q" class="form-control" placeholder="Nhập tên tài liệu, mô tả hoặc tên tệp..." aria-label="Từ khóa tìm kiếm">
+                <button class="btn btn-primary" type="submit">
+                    <i class="bi bi-search me-1"></i>Tìm kiếm
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Quick Action Buttons -->
+    <div class="d-flex flex-wrap justify-content-center gap-2">
+        <a href="{% url 'documents:public_list' %}" class="btn btn-primary btn-sm px-3">
+            <i class="bi bi-file-earmark-text me-1"></i>Khám phá tài liệu
+        </a>
+        <a href="{% url 'categories:list' %}" class="btn btn-outline-primary btn-sm px-3">
+            <i class="bi bi-grid me-1"></i>Duyệt danh mục
+        </a>
+        {% if user.is_authenticated %}
+            <a href="{% url 'documents:upload' %}" class="btn btn-warning btn-sm text-dark fw-semibold px-3">
+                <i class="bi bi-cloud-arrow-up-fill me-1"></i>Tải tài liệu lên
+            </a>
+        {% else %}
+            <a href="{% url 'accounts:register' %}" class="btn btn-outline-secondary btn-sm px-3">
+                <i class="bi bi-person-plus me-1"></i>Đăng ký tài khoản
+            </a>
+        {% endif %}
+    </div>
+</div>
+
+<div class="row g-4 mb-4">
+    <div class="col-md-4">
+        <div class="card h-100 border shadow-sm">
+            <div class="card-body text-center p-4">
+                <div class="text-primary fs-1 mb-2">
+                    <i class="bi bi-cloud-arrow-up"></i>
+                </div>
+                <h5 class="card-title fw-semibold">Tải lên an toàn</h5>
+                <p class="card-text text-muted small">
+                    Hỗ trợ tài liệu PDF, Word, Excel, PowerPoint. Tệp được kiểm tra chữ ký nhị phân và mã hóa tên tệp bằng UUID4.
+                </p>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-4">
+        <div class="card h-100 border shadow-sm">
+            <div class="card-body text-center p-4">
+                <div class="text-success fs-1 mb-2">
+                    <i class="bi bi-shield-check"></i>
+                </div>
+                <h5 class="card-title fw-semibold">Kiểm duyệt chặt chẽ</h5>
+                <p class="card-text text-muted small">
+                    Hệ thống phân quyền RBAC phân minh giữa Khách, Thành viên, Kiểm duyệt viên và Quản trị viên.
+                </p>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-4">
+        <div class="card h-100 border shadow-sm">
+            <div class="card-body text-center p-4">
+                <div class="text-info fs-1 mb-2">
+                    <i class="bi bi-download"></i>
+                </div>
+                <h5 class="card-title fw-semibold">Tải xuống thuận tiện</h5>
+                <p class="card-text text-muted small">
+                    Cho phép Khách và Thành viên tải trực tiếp tài liệu công khai đã phê duyệt với cơ chế bảo vệ Server-side.
+                </p>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

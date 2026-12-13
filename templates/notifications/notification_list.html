@@ -1,0 +1,139 @@
+{% extends 'base.html' %}
+
+{% block title %}Thông báo của tôi - DocShare{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
+    <div>
+        <h1 class="h3 fw-bold mb-1">
+            <i class="bi bi-bell-fill text-primary me-2"></i>Trung tâm thông báo
+        </h1>
+        <p class="text-muted mb-0">
+            {% if unread_count > 0 %}
+                Bạn đang có <span class="badge bg-danger">{{ unread_count }}</span> thông báo chưa đọc.
+            {% else %}
+                Tất cả thông báo đã được đọc.
+            {% endif %}
+        </p>
+    </div>
+
+    <div class="d-flex flex-wrap gap-2">
+        <a href="?filter=all" class="btn btn-sm {% if filter_param == 'all' %}btn-primary{% else %}btn-outline-secondary{% endif %}">
+            Tất cả
+        </a>
+        <a href="?filter=unread" class="btn btn-sm {% if filter_param == 'unread' %}btn-primary{% else %}btn-outline-secondary{% endif %}">
+            Chưa đọc
+            {% if unread_count > 0 %}
+                <span class="badge bg-danger ms-1">{{ unread_count }}</span>
+            {% endif %}
+        </a>
+        {% if unread_count > 0 %}
+            <form method="POST" action="{% url 'notifications:mark_all_read' %}" class="d-inline">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-sm btn-outline-success">
+                    <i class="bi bi-check2-all me-1"></i>Đánh dấu tất cả đã đọc
+                </button>
+            </form>
+        {% endif %}
+    </div>
+</div>
+
+{% if notifications %}
+    <div class="list-group shadow-sm mb-4">
+        {% for notif in notifications %}
+            {% with target_url=notif.get_target_url %}
+                <div class="list-group-item list-group-item-action p-3 {% if not notif.is_read %}bg-primary-subtle border-start border-4 border-primary{% endif %}">
+                    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-start gap-2">
+                        <div class="flex-grow-1">
+                            <div class="d-flex align-items-center flex-wrap gap-2 mb-1">
+                                {% if not notif.is_read %}
+                                    <span class="badge bg-primary">Mới</span>
+                                {% else %}
+                                    <span class="badge bg-secondary-subtle text-secondary">Đã đọc</span>
+                                {% endif %}
+                                <span class="badge bg-light text-dark border">{{ notif.get_notification_type_display }}</span>
+                                <small class="text-muted">{{ notif.created_at|date:"d/m/Y H:i" }}</small>
+                            </div>
+                            <h2 class="h6 fw-semibold mb-1">{{ notif.title }}</h2>
+                            <p class="mb-2 text-body">{{ notif.message }}</p>
+
+                            <div class="d-flex align-items-center flex-wrap gap-2">
+                                {% if target_url %}
+                                    <a href="{{ target_url }}" class="btn btn-sm btn-outline-primary">
+                                        <i class="bi bi-box-arrow-up-right me-1"></i>Xem chi tiết
+                                    </a>
+                                {% else %}
+                                    <span class="text-muted small fst-italic">
+                                        <i class="bi bi-info-circle me-1"></i>Đối tượng liên quan hiện không còn khả dụng.
+                                    </span>
+                                {% endif %}
+                            </div>
+                        </div>
+
+                        <div class="d-flex align-items-center gap-2 flex-shrink-0">
+                            {% if not notif.is_read %}
+                                <form method="POST" action="{% url 'notifications:mark_read' notif.pk %}" class="d-inline">
+                                    {% csrf_token %}
+                                    <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                                    <button type="submit" class="btn btn-sm btn-success" title="Đánh dấu đã đọc">
+                                        <i class="bi bi-check2 me-1"></i>Đã đọc
+                                    </button>
+                                </form>
+                            {% endif %}
+                            <form method="POST" action="{% url 'notifications:delete' notif.pk %}" class="d-inline">
+                                {% csrf_token %}
+                                <button type="submit" class="btn btn-sm btn-outline-danger" title="Xóa thông báo">
+                                    <i class="bi bi-trash"></i>
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            {% endwith %}
+        {% endfor %}
+    </div>
+
+    {% if page_obj.has_other_pages %}
+        <nav aria-label="Phân trang thông báo">
+            <ul class="pagination justify-content-center">
+                {% if page_obj.has_previous %}
+                    <li class="page-item">
+                        <a class="page-link" href="?filter={{ filter_param }}&page={{ page_obj.previous_page_number }}">Trước</a>
+                    </li>
+                {% else %}
+                    <li class="page-item disabled"><span class="page-link">Trước</span></li>
+                {% endif %}
+
+                <li class="page-item disabled">
+                    <span class="page-link">Trang {{ page_obj.number }} / {{ page_obj.paginator.num_pages }}</span>
+                </li>
+
+                {% if page_obj.has_next %}
+                    <li class="page-item">
+                        <a class="page-link" href="?filter={{ filter_param }}&page={{ page_obj.next_page_number }}">Sau</a>
+                    </li>
+                {% else %}
+                    <li class="page-item disabled"><span class="page-link">Sau</span></li>
+                {% endif %}
+            </ul>
+        </nav>
+    {% endif %}
+{% else %}
+    <div class="card border-0 shadow-sm text-center py-5">
+        <div class="card-body">
+            <i class="bi bi-bell-slash display-5 text-muted mb-3 d-block"></i>
+            <h2 class="h5 fw-semibold">Chưa có thông báo nào</h2>
+            <p class="text-muted mb-3">
+                {% if filter_param == 'unread' %}
+                    Bạn không có thông báo nào chưa đọc.
+                {% else %}
+                    Thông báo về kết quả kiểm duyệt tài liệu, báo cáo vi phạm hoặc bình luận sẽ xuất hiện tại đây.
+                {% endif %}
+            </p>
+            {% if filter_param == 'unread' %}
+                <a href="?filter=all" class="btn btn-outline-primary btn-sm">Xem tất cả thông báo</a>
+            {% endif %}
+        </div>
+    </div>
+{% endif %}
+{% endblock %}

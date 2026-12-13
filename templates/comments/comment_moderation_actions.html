@@ -1,0 +1,19 @@
+{% if can_moderate_comment %}
+    <div class="d-inline-flex gap-1">
+        {% if comment.is_visible %}
+            <form method="POST" action="{% url 'comments:hide' pk=comment.pk %}" class="d-inline">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-outline-warning btn-sm text-dark" title="Ẩn bình luận vi phạm">
+                    <i class="bi bi-eye-slash"></i> Ẩn
+                </button>
+            </form>
+        {% else %}
+            <form method="POST" action="{% url 'comments:restore' pk=comment.pk %}" class="d-inline">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-outline-success btn-sm" title="Khôi phục bình luận">
+                    <i class="bi bi-eye"></i> Khôi phục
+                </button>
+            </form>
+        {% endif %}
+    </div>
+{% endif %}

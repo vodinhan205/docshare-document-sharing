@@ -1,0 +1,169 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ document.title }} - DocShare{% endblock %}
+
+{% block content %}
+<nav aria-label="breadcrumb" class="mb-3">
+    <ol class="breadcrumb small">
+        <li class="breadcrumb-item"><a href="{% url 'home' %}" class="text-decoration-none">Trang chủ</a></li>
+        <li class="breadcrumb-item"><a href="{% url 'categories:detail' slug=document.category.slug %}" class="text-decoration-none">{{ document.category.name }}</a></li>
+        <li class="breadcrumb-item active text-truncate" style="max-width: 260px;" aria-current="page">{{ document.title }}</li>
+    </ol>
+</nav>
+
+<div class="row g-4">
+    <div class="col-12 col-lg-8">
+        <div class="card shadow-sm border rounded-3">
+            <div class="card-body p-4">
+                <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
+                    <div class="d-flex flex-wrap gap-2">
+                        <span class="badge bg-primary-subtle text-primary border border-primary-subtle text-uppercase">
+                            {{ document.file_extension|cut:"." }}
+                        </span>
+                        <span class="badge bg-light text-dark border">
+                            <i class="bi {{ document.category.icon|default:'bi-folder' }} me-1"></i>{{ document.category.name }}
+                        </span>
+                    </div>
+
+                    <div class="d-flex flex-wrap gap-2">
+                        {% if document.visibility == 'public' %}
+                            <span class="badge bg-info-subtle text-info-emphasis border border-info-subtle">
+                                <i class="bi bi-globe me-1"></i>Công khai
+                            </span>
+                        {% else %}
+                            <span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle">
+                                <i class="bi bi-lock-fill me-1"></i>Riêng tư
+                            </span>
+                        {% endif %}
+
+                        {% if document.status == 'approved' %}
+                            <span class="badge bg-success-subtle text-success border border-success-subtle">Đã duyệt</span>
+                        {% elif document.status == 'rejected' %}
+                            <span class="badge bg-danger-subtle text-danger border border-danger-subtle">Từ chối</span>
+                        {% else %}
+                            <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle">Chờ duyệt</span>
+                        {% endif %}
+                    </div>
+                </div>
+
+                <h1 class="h3 fw-bold mb-3">{{ document.title }}</h1>
+
+                {% if document.status == 'rejected' and document.rejection_reason %}
+                    <div class="alert alert-danger py-2 px-3 small rounded-3 mb-3">
+                        <strong>Lý do từ chối:</strong> {{ document.rejection_reason }}
+                    </div>
+                {% endif %}
+
+                <div class="border-top pt-3">
+                    <h6 class="fw-bold small text-uppercase text-muted mb-2">Mô tả tài liệu</h6>
+                    {% if document.description %}
+                        <p class="text-secondary mb-0" style="white-space: pre-line;">{{ document.description }}</p>
+                    {% else %}
+                        <p class="text-muted fst-italic mb-0">Người đăng tải chưa cung cấp mô tả chi tiết cho tài liệu này.</p>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+
+        {% if can_comment %}
+            {% include 'comments/comment_list.html' %}
+        {% endif %}
+    </div>
+
+    <div class="col-12 col-lg-4">
+        <div class="card shadow-sm border rounded-3 mb-3">
+            <div class="card-header bg-white py-3 border-bottom">
+                <h6 class="mb-0 fw-bold"><i class="bi bi-file-earmark-check me-2 text-primary"></i>Thông tin tệp tin</h6>
+            </div>
+            <div class="card-body p-0">
+                <ul class="list-group list-group-flush small">
+                    <li class="list-group-item d-flex justify-content-between py-2">
+                        <span class="text-muted">Tên tệp gốc</span>
+                        <span class="fw-semibold text-truncate ms-2" style="max-width: 190px;" title="{{ document.original_filename }}">{{ document.original_filename }}</span>
+                    </li>
+                    <li class="list-group-item d-flex justify-content-between py-2">
+                        <span class="text-muted">Dung lượng</span>
+                        <span class="fw-semibold">{{ document.file_size|filesizeformat }}</span>
+                    </li>
+                    <li class="list-group-item d-flex justify-content-between py-2">
+                        <span class="text-muted">Định dạng</span>
+                        <span class="fw-semibold text-uppercase">{{ document.file_extension|cut:"." }}</span>
+                    </li>
+                    <li class="list-group-item d-flex justify-content-between py-2">
+                        <span class="text-muted">MIME Type</span>
+                        <span class="text-truncate ms-2" style="max-width: 180px;" title="{{ document.mime_type }}">{{ document.mime_type }}</span>
+                    </li>
+                    <li class="list-group-item d-flex justify-content-between py-2">
+                        <span class="text-muted">Người đăng</span>
+                        <span class="fw-semibold">{{ document.uploader.get_display_name }}</span>
+                    </li>
+                    <li class="list-group-item d-flex justify-content-between py-2">
+                        <span class="text-muted">Ngày tải lên</span>
+                        <span>{{ document.created_at|date:"d/m/Y H:i" }}</span>
+                    </li>
+                    <li class="list-group-item d-flex justify-content-between py-2">
+                        <span class="text-muted">Lượt tải</span>
+                        <span class="fw-semibold">{{ document.downloads_count }}</span>
+                    </li>
+                </ul>
+            </div>
+        </div>
+
+        {% if can_download or can_favorite %}
+            <div class="card shadow-sm border rounded-3 mb-3">
+                <div class="card-body p-3 d-grid gap-2">
+                    {% if can_download %}
+                        <a href="{% url 'documents:download' slug=document.slug %}" class="btn btn-primary fw-semibold">
+                            <i class="bi bi-cloud-arrow-down-fill me-1"></i> Tải xuống tài liệu
+                        </a>
+                    {% endif %}
+
+                    {% if can_favorite %}
+                        {% if user.is_authenticated %}
+                            {% if is_favorited %}
+                                <form method="POST" action="{% url 'documents:favorite_remove' slug=document.slug %}">
+                                    {% csrf_token %}
+                                    <button type="submit" class="btn btn-outline-danger btn-sm w-100 fw-semibold">
+                                        <i class="bi bi-heart-fill me-1"></i> Đã yêu thích (Bỏ lưu)
+                                    </button>
+                                </form>
+                            {% else %}
+                                <form method="POST" action="{% url 'documents:favorite_add' slug=document.slug %}">
+                                    {% csrf_token %}
+                                    <button type="submit" class="btn btn-outline-secondary btn-sm w-100 fw-semibold">
+                                        <i class="bi bi-heart me-1"></i> Thêm vào yêu thích
+                                    </button>
+                                </form>
+                            {% endif %}
+                        {% else %}
+                            <a href="{% url 'accounts:login' %}?next={{ request.get_full_path|urlencode }}" class="btn btn-outline-secondary btn-sm fw-semibold">
+                                <i class="bi bi-heart me-1"></i> Đăng nhập để yêu thích
+                            </a>
+                        {% endif %}
+                    {% endif %}
+                    {% if can_favorite and user.is_authenticated and not is_owner %}
+                        <a href="{% url 'reports:report_document' slug=document.slug %}" class="btn btn-outline-warning btn-sm text-dark fw-semibold">
+                            <i class="bi bi-flag me-1"></i> Báo cáo vi phạm
+                        </a>
+                    {% endif %}
+                </div>
+            </div>
+        {% endif %}
+
+        {% include 'documents/rating_form.html' %}
+
+        {% if is_owner %}
+            <div class="card shadow-sm border rounded-3">
+                <div class="card-body p-3 d-grid gap-2">
+                    <a href="{% url 'documents:edit' slug=document.slug %}" class="btn btn-outline-primary btn-sm fw-semibold">
+                        <i class="bi bi-pencil-square me-1"></i> Chỉnh sửa tài liệu
+                    </a>
+                    <a href="{% url 'documents:delete' slug=document.slug %}" class="btn btn-outline-danger btn-sm fw-semibold">
+                        <i class="bi bi-trash me-1"></i> Xóa tài liệu
+                    </a>
+                </div>
+            </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}
