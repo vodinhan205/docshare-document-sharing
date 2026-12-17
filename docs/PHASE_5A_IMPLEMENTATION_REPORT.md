@@ -55,17 +55,17 @@ Bảng dữ liệu: `documents_favorite`
 
 ## 5. TÍCH HỢP GIAO DIỆN (UI INTEGRATION)
 
-- **[templates/accounts/favorite_list.html](file:///d:/GraduationProject/document_sharing/templates/accounts/favorite_list.html)**: Trang danh sách yêu thích của cá nhân kèm phân trang, empty state và nút bỏ yêu thích POST + CSRF.
-- **[templates/documents/document_list_public.html](file:///d:/GraduationProject/document_sharing/templates/documents/document_list_public.html)**: Nút biểu tượng trái tim phản ánh trạng thái thực tế (`favorited_doc_ids`), chỉ hiển thị form POST cho người dùng đã đăng nhập.
-- **[templates/documents/document_detail.html](file:///d:/GraduationProject/document_sharing/templates/documents/document_detail.html)**: Nút *Thêm vào yêu thích* / *Đã yêu thích (Bỏ lưu)* khi tài liệu `Public + Approved`.
-- **[templates/partials/_navbar.html](file:///d:/GraduationProject/document_sharing/templates/partials/_navbar.html)**: Kết nối mục *Tài liệu yêu thích* tới `accounts:favorites`.
+- **[templates/accounts/favorite_list.html](../templates/accounts/favorite_list.html)**: Trang danh sách yêu thích của cá nhân kèm phân trang, empty state và nút bỏ yêu thích POST + CSRF.
+- **[templates/documents/document_list_public.html](../templates/documents/document_list_public.html)**: Nút biểu tượng trái tim phản ánh trạng thái thực tế (`favorited_doc_ids`), chỉ hiển thị form POST cho người dùng đã đăng nhập.
+- **[templates/documents/document_detail.html](../templates/documents/document_detail.html)**: Nút *Thêm vào yêu thích* / *Đã yêu thích (Bỏ lưu)* khi tài liệu `Public + Approved`.
+- **[templates/partials/_navbar.html](../templates/partials/_navbar.html)**: Kết nối mục *Tài liệu yêu thích* tới `accounts:favorites`.
 
 ---
 
 ## 6. THỐNG KÊ HỒ SƠ CÁ NHÂN (`accounts/views.py`)
 
 - Kết nối chỉ số `favorite_documents` với dữ liệu thực tế từ MySQL: số lượng bản ghi `Favorite` của người dùng có tài liệu hiện đang `Public + Approved`.
-- Hiển thị đồng bộ 4 thẻ thống kê trên [templates/accounts/profile.html](file:///d:/GraduationProject/document_sharing/templates/accounts/profile.html): *Tài liệu đã đăng*, *Tài liệu yêu thích*, *Lượt tải tài liệu của bạn*, và *Tài liệu bạn đã tải*.
+- Hiển thị đồng bộ 4 thẻ thống kê trên [templates/accounts/profile.html](../templates/accounts/profile.html): *Tài liệu đã đăng*, *Tài liệu yêu thích*, *Lượt tải tài liệu của bạn*, và *Tài liệu bạn đã tải*.
 
 ---
 

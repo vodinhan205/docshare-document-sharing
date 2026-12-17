@@ -29,6 +29,13 @@
                         <i class="bi bi-grid me-1"></i>Danh mục
                     </a>
                 </li>
+                {% if user.is_authenticated %}
+                    <li class="nav-item">
+                        <a class="nav-link {% if request.resolver_match.app_name == 'dashboard' and request.resolver_match.url_name == 'my_statistics' %}active{% endif %}" href="{% url 'dashboard:my_statistics' %}">
+                            <i class="bi bi-graph-up-arrow me-1"></i>Thống kê của tôi
+                        </a>
+                    </li>
+                {% endif %}
             </ul>
 
             <!-- Search Form -->
@@ -73,6 +80,7 @@
                             <li><a class="dropdown-item" href="{% url 'accounts:profile' %}"><i class="bi bi-person me-2"></i>Hồ sơ cá nhân</a></li>
                             <li><a class="dropdown-item" href="{% url 'accounts:password_change' %}"><i class="bi bi-shield-lock me-2"></i>Đổi mật khẩu</a></li>
                             <li><a class="dropdown-item" href="{% url 'documents:my_list' %}"><i class="bi bi-folder me-2"></i>Tài liệu của tôi</a></li>
+                            <li><a class="dropdown-item" href="{% url 'dashboard:my_statistics' %}"><i class="bi bi-graph-up-arrow me-2"></i>Thống kê của tôi</a></li>
                             <li><a class="dropdown-item" href="{% url 'accounts:favorites' %}"><i class="bi bi-heart me-2"></i>Tài liệu yêu thích</a></li>
                             <li><a class="dropdown-item" href="{% url 'accounts:reports' %}"><i class="bi bi-flag me-2"></i>Báo cáo đã gửi</a></li>
                             <li>

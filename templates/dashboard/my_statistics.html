@@ -1,0 +1,407 @@
+{% extends 'base.html' %}
+
+{% block title %}Thống kê tài liệu của tôi - DocShare{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
+    <div>
+        <h1 class="h3 fw-bold text-primary mb-1">
+            <i class="bi bi-graph-up-arrow me-2"></i>Thống kê tài liệu của tôi
+        </h1>
+        <p class="text-muted small mb-0">
+            Theo dõi lượt xem tích lũy, lượt tải xuống và tương tác trên các tài liệu do bạn tải lên (bao gồm Công khai, Riêng tư, Chờ duyệt, Đã duyệt và Từ chối).
+        </p>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+        <a href="{% url 'documents:my_list' %}" class="btn btn-outline-primary btn-sm">
+            <i class="bi bi-folder me-1"></i>Tài liệu của tôi
+        </a>
+        <a href="{% url 'documents:upload' %}" class="btn btn-primary btn-sm fw-semibold">
+            <i class="bi bi-cloud-arrow-up-fill me-1"></i>Tải tài liệu lên
+        </a>
+    </div>
+</div>
+
+<!-- Phần 1: Thẻ KPI tổng quan -->
+<div class="row g-3 mb-3">
+    <div class="col-12 col-sm-6 col-xl-3">
+        <div class="card border-0 shadow-sm h-100 border-start border-4 border-primary">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-start">
+                    <div>
+                        <div class="text-muted small fw-semibold">Tổng lượt xem</div>
+                        <div class="fs-3 fw-bold text-primary mt-1">{{ kpi.total_views }}</div>
+                    </div>
+                    <span class="badge bg-primary-subtle text-primary p-2"><i class="bi bi-eye fs-5"></i></span>
+                </div>
+                <div class="small text-muted mt-2">
+                    Bộ đếm tích lũy từ người xem khác (không tính lượt tự xem của bạn).
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-12 col-sm-6 col-xl-3">
+        <div class="card border-0 shadow-sm h-100 border-start border-4 border-info">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-start">
+                    <div>
+                        <div class="text-muted small fw-semibold">Tổng tương tác</div>
+                        <div class="fs-3 fw-bold text-info-emphasis mt-1">{{ kpi.total_interactions }}</div>
+                    </div>
+                    <span class="badge bg-info-subtle text-info p-2"><i class="bi bi-activity fs-5"></i></span>
+                </div>
+                <div class="small text-muted mt-2">
+                    Yêu thích hiện tại: <strong>{{ kpi.total_favorites }}</strong> + Bình luận: <strong>{{ kpi.total_visible_comments }}</strong> + Đánh giá: <strong>{{ kpi.total_ratings }}</strong>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-12 col-sm-6 col-xl-3">
+        <div class="card border-0 shadow-sm h-100 border-start border-4 border-danger">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-start">
+                    <div>
+                        <div class="text-muted small fw-semibold">Lượt yêu thích hiện tại</div>
+                        <div class="fs-3 fw-bold text-danger mt-1">{{ kpi.total_favorites }}</div>
+                    </div>
+                    <span class="badge bg-danger-subtle text-danger p-2"><i class="bi bi-heart-fill fs-5"></i></span>
+                </div>
+                <div class="small text-muted mt-2">
+                    Số lượt lưu yêu thích đang còn hiệu lực trên tài liệu của bạn.
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-12 col-sm-6 col-xl-3">
+        <div class="card border-0 shadow-sm h-100 border-start border-4 border-success">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-start">
+                    <div>
+                        <div class="text-muted small fw-semibold">Tổng lượt tải xuống</div>
+                        <div class="fs-3 fw-bold text-success mt-1">{{ kpi.total_downloads }}</div>
+                    </div>
+                    <span class="badge bg-success-subtle text-success p-2"><i class="bi bi-cloud-arrow-down-fill fs-5"></i></span>
+                </div>
+                <div class="small text-muted mt-2">
+                    Ghi nhận các lượt tải thành công (bao gồm cả Khách vãng lai).
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Chỉ số thành phần bổ sung -->
+<div class="row g-3 mb-4">
+    <div class="col-6 col-lg-3">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-body py-3">
+                <div class="text-muted small">Tổng tài liệu đã tải lên</div>
+                <div class="h4 fw-bold mb-0">{{ kpi.total_documents }}</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-body py-3">
+                <div class="text-muted small">Bình luận đang hiển thị</div>
+                <div class="h4 fw-bold mb-0">{{ kpi.total_visible_comments }}</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-body py-3">
+                <div class="text-muted small">Tổng lượt đánh giá</div>
+                <div class="h4 fw-bold mb-0">{{ kpi.total_ratings }}</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-body py-3">
+                <div class="text-muted small">Điểm đánh giá trung bình</div>
+                <div class="h4 fw-bold mb-0">
+                    {% if kpi.avg_rating is not None %}
+                        {{ kpi.avg_rating|floatformat:2 }} <small class="fs-6 text-warning fw-normal"><i class="bi bi-star-fill"></i> / 5</small>
+                    {% else %}
+                        <span class="fs-6 text-muted fw-normal">Chưa có đánh giá</span>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% if kpi.total_documents > 0 %}
+    <!-- Phần 2: Biểu đồ thống kê Top 10 tài liệu -->
+    <noscript>
+        <div class="alert alert-warning small">
+            Trình duyệt đang tắt JavaScript nên biểu đồ trực quan không thể hiển thị; toàn bộ thẻ KPI và bảng số liệu chi tiết vẫn hiển thị đầy đủ bên dưới.
+        </div>
+    </noscript>
+    <div class="row g-3 mb-4">
+        <div class="col-12 col-lg-4">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-header bg-white">
+                    <h2 class="h6 fw-semibold mb-0">Top tài liệu theo Lượt xem</h2>
+                </div>
+                <div class="card-body">
+                    <div style="height: 240px;">
+                        <canvas id="personalViewsChart"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-12 col-lg-4">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-header bg-white">
+                    <h2 class="h6 fw-semibold mb-0">Yêu thích hiện tại &amp; Lượt tải</h2>
+                </div>
+                <div class="card-body">
+                    <div style="height: 240px;">
+                        <canvas id="personalDlFavChart"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-12 col-lg-4">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-header bg-white">
+                    <h2 class="h6 fw-semibold mb-0">Tương tác theo tài liệu</h2>
+                </div>
+                <div class="card-body">
+                    <div style="height: 240px;">
+                        <canvas id="personalInteractionsChart"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Phần 3: Bảng thống kê chi tiết từng tài liệu -->
+    <div class="card border-0 shadow-sm mb-4">
+        <div class="card-header bg-white py-3 d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2">
+            <div>
+                <h2 class="h6 fw-semibold mb-0">Chi tiết theo từng tài liệu ({{ kpi.total_documents }})</h2>
+                <span class="text-muted small">Tổng tương tác = Yêu thích hiện tại + Bình luận hiển thị + Đánh giá (không gồm Báo cáo).</span>
+            </div>
+            <form method="GET" action="{% url 'dashboard:my_statistics' %}" class="d-flex flex-wrap align-items-center gap-2">
+                <label for="sort" class="small text-muted mb-0">Sắp xếp:</label>
+                <select id="sort" name="sort" class="form-select form-select-sm" style="width: auto;">
+                    {% for key, val in sort_options.items %}
+                        <option value="{{ key }}" {% if selected_sort == key %}selected{% endif %}>{{ val.1 }}</option>
+                    {% endfor %}
+                </select>
+                <select id="dir" name="dir" class="form-select form-select-sm" style="width: auto;" aria-label="Thứ tự sắp xếp">
+                    <option value="desc" {% if selected_dir == 'desc' %}selected{% endif %}>Giảm dần</option>
+                    <option value="asc" {% if selected_dir == 'asc' %}selected{% endif %}>Tăng dần</option>
+                </select>
+                <button type="submit" class="btn btn-primary btn-sm">Áp dụng</button>
+            </form>
+        </div>
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0 small">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Tiêu đề tài liệu</th>
+                            <th>Danh mục</th>
+                            <th class="text-center">Trạng thái</th>
+                            <th class="text-center">Hiển thị</th>
+                            <th class="text-end">Lượt xem</th>
+                            <th class="text-end">Yêu thích</th>
+                            <th class="text-end">Bình luận</th>
+                            <th class="text-end">Đánh giá</th>
+                            <th class="text-end">Tổng tương tác</th>
+                            <th class="text-end">Lượt tải</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for doc in documents %}
+                            <tr>
+                                <td>
+                                    <a href="{% url 'documents:detail' slug=doc.slug %}" class="fw-semibold text-decoration-none text-dark">
+                                        {{ doc.title|truncatechars:48 }}
+                                    </a>
+                                </td>
+                                <td><span class="badge bg-light text-dark border">{{ doc.category.name }}</span></td>
+                                <td class="text-center">
+                                    {% if doc.status == 'approved' %}
+                                        <span class="badge bg-success-subtle text-success border border-success-subtle">Đã duyệt</span>
+                                    {% elif doc.status == 'rejected' %}
+                                        <span class="badge bg-danger-subtle text-danger border border-danger-subtle">Từ chối</span>
+                                    {% else %}
+                                        <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle">Chờ duyệt</span>
+                                    {% endif %}
+                                </td>
+                                <td class="text-center">
+                                    {% if doc.visibility == 'public' %}
+                                        <span class="badge bg-info-subtle text-info-emphasis border border-info-subtle">Công khai</span>
+                                    {% else %}
+                                        <span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle">Riêng tư</span>
+                                    {% endif %}
+                                </td>
+                                <td class="text-end fw-semibold">{{ doc.views_count }}</td>
+                                <td class="text-end">{{ doc.favorites_count }}</td>
+                                <td class="text-end">{{ doc.visible_comments_count }}</td>
+                                <td class="text-end">{{ doc.ratings_count }}</td>
+                                <td class="text-end fw-semibold text-primary">{{ doc.total_interactions }}</td>
+                                <td class="text-end fw-semibold text-success">{{ doc.downloads_log_count }}</td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        {% if page_obj.has_other_pages %}
+            <div class="card-footer bg-white d-flex justify-content-between align-items-center small">
+                <span class="text-muted">Trang {{ page_obj.number }} / {{ page_obj.paginator.num_pages }}</span>
+                <ul class="pagination pagination-sm mb-0">
+                    {% if page_obj.has_previous %}
+                        <li class="page-item">
+                            <a class="page-link" href="?page={{ page_obj.previous_page_number }}&sort={{ selected_sort|urlencode }}&dir={{ selected_dir|urlencode }}">Trước</a>
+                        </li>
+                    {% else %}
+                        <li class="page-item disabled"><span class="page-link">Trước</span></li>
+                    {% endif %}
+                    {% if page_obj.has_next %}
+                        <li class="page-item">
+                            <a class="page-link" href="?page={{ page_obj.next_page_number }}&sort={{ selected_sort|urlencode }}&dir={{ selected_dir|urlencode }}">Sau</a>
+                        </li>
+                    {% else %}
+                        <li class="page-item disabled"><span class="page-link">Sau</span></li>
+                    {% endif %}
+                </ul>
+            </div>
+        {% endif %}
+    </div>
+
+    {{ chart_data|json_script:"personal-chart-data" }}
+{% else %}
+    <div class="card border-0 shadow-sm text-center py-5">
+        <div class="card-body">
+            <i class="bi bi-bar-chart display-5 text-muted mb-3 d-block"></i>
+            <h2 class="h5 fw-semibold">Bạn chưa có tài liệu nào để thống kê</h2>
+            <p class="text-muted small mb-3">
+                Hãy tải lên tài liệu đầu tiên để theo dõi lượt xem, lượt tải, yêu thích, bình luận và đánh giá từ cộng đồng.
+            </p>
+            <a href="{% url 'documents:upload' %}" class="btn btn-primary btn-sm fw-semibold">
+                <i class="bi bi-cloud-arrow-up-fill me-1"></i>Tải tài liệu lên ngay
+            </a>
+        </div>
+    </div>
+{% endif %}
+{% endblock %}
+
+{% block extra_js %}
+{% if kpi.total_documents > 0 %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js" crossorigin="anonymous"></script>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const dataEl = document.getElementById('personal-chart-data');
+    if (!dataEl) return;
+
+    if (typeof Chart === 'undefined') {
+        ['personalViewsChart', 'personalDlFavChart', 'personalInteractionsChart'].forEach(function (id) {
+            const canvas = document.getElementById(id);
+            if (!canvas || !canvas.parentElement) return;
+            const fallback = document.createElement('div');
+            fallback.className = 'alert alert-light border text-muted small text-center my-4 mb-0';
+            fallback.textContent = 'Không thể tải thư viện biểu đồ từ CDN. Các chỉ số KPI và bảng số liệu chi tiết vẫn hiển thị đầy đủ.';
+            canvas.parentElement.replaceWith(fallback);
+        });
+        return;
+    }
+
+    const chartData = JSON.parse(dataEl.textContent);
+
+    const viewsCanvas = document.getElementById('personalViewsChart');
+    if (viewsCanvas) {
+        new Chart(viewsCanvas, {
+            type: 'bar',
+            data: {
+                labels: chartData.views_by_doc.labels,
+                datasets: [{
+                    label: 'Lượt xem',
+                    data: chartData.views_by_doc.counts,
+                    backgroundColor: 'rgba(13, 110, 253, 0.75)'
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: { y: { beginAtZero: true, ticks: { precision: 0 } } }
+            }
+        });
+    }
+
+    const dlFavCanvas = document.getElementById('personalDlFavChart');
+    if (dlFavCanvas) {
+        new Chart(dlFavCanvas, {
+            type: 'bar',
+            data: {
+                labels: chartData.downloads_favorites_by_doc.labels,
+                datasets: [
+                    {
+                        label: 'Lượt tải',
+                        data: chartData.downloads_favorites_by_doc.downloads,
+                        backgroundColor: 'rgba(25, 135, 84, 0.75)'
+                    },
+                    {
+                        label: 'Yêu thích hiện tại',
+                        data: chartData.downloads_favorites_by_doc.favorites,
+                        backgroundColor: 'rgba(220, 53, 69, 0.75)'
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: { y: { beginAtZero: true, ticks: { precision: 0 } } }
+            }
+        });
+    }
+
+    const interCanvas = document.getElementById('personalInteractionsChart');
+    if (interCanvas) {
+        new Chart(interCanvas, {
+            type: 'bar',
+            data: {
+                labels: chartData.interactions_by_doc.labels,
+                datasets: [
+                    {
+                        label: 'Yêu thích hiện tại',
+                        data: chartData.interactions_by_doc.favorites,
+                        backgroundColor: 'rgba(220, 53, 69, 0.75)'
+                    },
+                    {
+                        label: 'Bình luận hiển thị',
+                        data: chartData.interactions_by_doc.comments,
+                        backgroundColor: 'rgba(13, 202, 240, 0.75)'
+                    },
+                    {
+                        label: 'Đánh giá',
+                        data: chartData.interactions_by_doc.ratings,
+                        backgroundColor: 'rgba(255, 193, 7, 0.85)'
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: {
+                    x: { stacked: true },
+                    y: { stacked: true, beginAtZero: true, ticks: { precision: 0 } }
+                }
+            }
+        });
+    }
+});
+</script>
+{% endif %}
+{% endblock %}

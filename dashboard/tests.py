@@ -6,8 +6,9 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.management import call_command
-from django.db import transaction
+from django.db import connection, transaction
 from django.test import Client, TestCase, override_settings
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 
@@ -611,4 +612,290 @@ class EndToEndWorkflowTest(TestCase):
         call_command('seed_demo_data', uploader='e2e_user_a')
         self.assertEqual(User.objects.count(), users_before)
         self.assertEqual(Document.objects.filter(slug='demo-tai-lieu-django-co-ban').count(), 1)
+
+
+@override_settings(PRIVATE_MEDIA_ROOT=DASHBOARD_PRIVATE_ROOT)
+class PersonalDocumentAnalyticsTest(TestCase):
+    """Kiểm thử toàn diện tính năng 'Thống kê tài liệu của tôi' (/dashboard/my-statistics/)."""
+
+    @classmethod
+    def tearDownClass(cls):
+        super().tearDownClass()
+        shutil.rmtree(DASHBOARD_PRIVATE_ROOT, ignore_errors=True)
+
+    def setUp(self):
+        self.client = Client()
+        call_command('setup_roles')
+        self.admin_group = Group.objects.get(name='Administrators')
+        self.mod_group = Group.objects.get(name='Moderators')
+
+        self.user_a = User.objects.create_user(
+            username='my_stat_a', email='my_stat_a@example.com', password='UserPass2026@!'
+        )
+        self.user_b = User.objects.create_user(
+            username='my_stat_b', email='my_stat_b@example.com', password='UserPass2026@!'
+        )
+        self.user_c = User.objects.create_user(
+            username='my_stat_c', email='my_stat_c@example.com', password='UserPass2026@!'
+        )
+        self.moderator = User.objects.create_user(
+            username='my_stat_mod', email='my_stat_mod@example.com', password='ModPass2026@!', is_staff=True
+        )
+        self.moderator.groups.add(self.mod_group)
+
+        self.admin_user = User.objects.create_user(
+            username='my_stat_admin', email='my_stat_admin@example.com', password='AdminPass2026@!', is_staff=True
+        )
+        self.admin_user.groups.add(self.admin_group)
+
+        self.superuser = User.objects.create_superuser(
+            username='my_stat_root', email='my_stat_root@example.com', password='RootPass2026@!'
+        )
+
+        self.category = Category.objects.create(name='Khoa học dữ liệu', slug='khoa-hoc-du-lieu')
+        self.url = reverse('dashboard:my_statistics')
+
+    def _create_doc(self, uploader, title, slug, *, status=Document.Status.APPROVED, visibility=Document.Visibility.PUBLIC):
+        pdf = SimpleUploadedFile(f'{slug}.pdf', b'%PDF-1.4\n%analytics\n%%EOF\n', content_type='application/pdf')
+        return Document.objects.create(
+            title=title,
+            slug=slug,
+            description=f'Mô tả {title}',
+            category=self.category,
+            uploader=uploader,
+            file=pdf,
+            original_filename=f'{slug}.pdf',
+            file_size=pdf.size,
+            file_extension='.pdf',
+            mime_type='application/pdf',
+            status=status,
+            visibility=visibility,
+        )
+
+    def test_access_control_all_roles_navbar_and_empty_account(self):
+        # 1. Guest không truy cập được và không thấy link navbar
+        home_guest = self.client.get(reverse('home'))
+        self.assertNotContains(home_guest, self.url)
+        self.assertNotContains(home_guest, 'Thống kê của tôi')
+        res_guest = self.client.get(self.url)
+        self.assertRedirects(res_guest, f"{reverse('accounts:login')}?next={self.url}")
+
+        # 2. Mọi vai trò đăng nhập đều truy cập được, thấy link navbar, và POST trả 405
+        for account in (self.user_a, self.moderator, self.admin_user, self.superuser):
+            self.client.force_login(account)
+            res = self.client.get(self.url)
+            self.assertEqual(res.status_code, 200)
+            self.assertContains(res, self.url)
+            self.assertContains(res, 'Thống kê của tôi')
+            self.assertEqual(self.client.post(self.url).status_code, 405)
+            # Tài khoản rỗng hiển thị 0 toàn bộ và empty state
+            kpi = res.context['kpi']
+            self.assertEqual(kpi['total_documents'], 0)
+            self.assertEqual(kpi['total_views'], 0)
+            self.assertEqual(kpi['total_favorites'], 0)
+            self.assertEqual(kpi['total_downloads'], 0)
+            self.assertEqual(kpi['total_visible_comments'], 0)
+            self.assertEqual(kpi['total_ratings'], 0)
+            self.assertEqual(kpi['total_interactions'], 0)
+            self.assertIsNone(kpi['avg_rating'])
+            self.assertContains(res, 'Bạn chưa có tài liệu nào để thống kê')
+
+        # 3. Admin Dashboard và Moderator Dashboard vẫn giữ nguyên kiểm soát quyền
+        self.client.force_login(self.user_a)
+        self.assertEqual(self.client.get(reverse('dashboard:admin')).status_code, 403)
+        self.assertEqual(self.client.get(reverse('dashboard:moderator')).status_code, 403)
+        self.client.force_login(self.moderator)
+        self.assertEqual(self.client.get(reverse('dashboard:moderator')).status_code, 200)
+        self.assertEqual(self.client.get(reverse('dashboard:admin')).status_code, 403)
+        self.client.force_login(self.admin_user)
+        self.assertEqual(self.client.get(reverse('dashboard:admin')).status_code, 200)
+
+    def test_data_isolation_parameter_tampering_and_exact_metrics_no_join_multiplication(self):
+        # User A có đầy đủ 4 loại tài liệu: Public+Approved, Private+Approved, Public+Pending, Public+Rejected
+        doc_a_pub = self._create_doc(self.user_a, 'Tài liệu A Công khai', 'stat-a-pub')
+        doc_a_priv = self._create_doc(
+            self.user_a, 'Tài liệu A Riêng tư', 'stat-a-priv',
+            status=Document.Status.APPROVED, visibility=Document.Visibility.PRIVATE
+        )
+        doc_a_pend = self._create_doc(
+            self.user_a, 'Tài liệu A Chờ duyệt', 'stat-a-pend',
+            status=Document.Status.PENDING, visibility=Document.Visibility.PUBLIC
+        )
+        doc_a_rej = self._create_doc(
+            self.user_a, 'Tài liệu A Từ chối', 'stat-a-rej',
+            status=Document.Status.REJECTED, visibility=Document.Visibility.PUBLIC
+        )
+
+        # User B và Moderator cũng có tài liệu riêng
+        doc_b = self._create_doc(self.user_b, 'Tài liệu Bí mật của User B', 'stat-b-priv', visibility=Document.Visibility.PRIVATE)
+        doc_mod = self._create_doc(self.moderator, 'Tài liệu riêng Moderator', 'stat-mod-pub')
+
+        # Kiểm tra views_count: chỉ tăng khi người khác xem hợp lệ (GET), KHÔNG tăng khi owner tự xem hoặc 403
+        self.client.force_login(self.user_a)
+        self.client.get(reverse('documents:detail', args=[doc_a_pub.slug]))  # owner tự xem -> không tăng
+        self.client.logout()
+        self.client.get(reverse('documents:detail', args=[doc_a_pub.slug]))  # Guest xem 1 lần -> +1
+        self.assertEqual(self.client.get(reverse('documents:detail', args=[doc_a_priv.slug])).status_code, 403)  # 403 -> không tăng
+        self.client.force_login(self.user_b)
+        self.client.get(reverse('documents:detail', args=[doc_a_pub.slug]))  # User B xem 1 lần -> +1
+
+        # Downloads thực tế: 1 Guest + 2 User trên doc_a_pub, cộng 1 download trên doc_b (không được tính cho A)
+        dl_guest = self.client
+        dl_guest.logout()
+        for url in (
+            reverse('documents:download', args=[doc_a_pub.slug]),
+        ):
+            r = dl_guest.get(url)
+            for closer in getattr(r, '_resource_closers', []):
+                closer()
+        for downloader in (self.user_b, self.user_c):
+            self.client.force_login(downloader)
+            r = self.client.get(reverse('documents:download', args=[doc_a_pub.slug]))
+            for closer in getattr(r, '_resource_closers', []):
+                closer()
+        # Tài liệu của B có download nhưng không ảnh hưởng thống kê của A
+        self.client.force_login(self.user_b)
+        rb = self.client.get(reverse('documents:download', args=[doc_b.slug]))
+        for closer in getattr(rb, '_resource_closers', []):
+            closer()
+
+        # Tệp bị thiếu không làm tăng Download
+        doc_a_priv.file.storage.delete(doc_a_priv.file.name)
+        self.client.force_login(self.user_a)
+        r_missing = self.client.get(reverse('documents:download', args=[doc_a_priv.slug]))
+        self.assertEqual(r_missing.status_code, 404)
+
+        # Favorites: 2 favorites hiện tại trên doc_a_pub; User C thêm rồi xóa -> chỉ còn 2
+        Favorite.objects.create(user=self.user_b, document=doc_a_pub)
+        Favorite.objects.create(user=self.user_a, document=doc_a_pub)
+        self.client.force_login(self.user_c)
+        self.client.post(reverse('documents:favorite_add', args=[doc_a_pub.slug]))
+        self.client.post(reverse('documents:favorite_remove', args=[doc_a_pub.slug]))
+        # Favorite cho doc_b không được tính vào của User A
+        Favorite.objects.create(user=self.user_b, document=doc_b)
+
+        # Comments: 3 bình luận hiển thị + 1 bình luận ẩn (bị loại và không lộ nội dung)
+        Comment.objects.create(user=self.user_b, document=doc_a_pub, content='NỘI DUNG BÌNH LUẬN BÍ MẬT 1', is_visible=True)
+        Comment.objects.create(user=self.user_c, document=doc_a_pub, content='NỘI DUNG BÌNH LUẬN BÍ MẬT 2', is_visible=True)
+        Comment.objects.create(user=self.user_a, document=doc_a_pub, content='Bình luận của tác giả', is_visible=True)
+        Comment.objects.create(user=self.user_b, document=doc_a_pub, content='BÌNH LUẬN ĐÃ BỊ ẨN', is_visible=False)
+        Comment.objects.create(user=self.user_a, document=doc_b, content='Bình luận trên tài liệu B', is_visible=True)
+
+        # Ratings: 2 đánh giá (5 và 3 -> avg 4.0) trên doc_a_pub
+        Rating.objects.create(user=self.user_b, document=doc_a_pub, score=5)
+        Rating.objects.create(user=self.user_c, document=doc_a_pub, score=3)
+        Rating.objects.create(user=self.user_a, document=doc_b, score=1)
+
+        # Reports: 2 báo cáo trên doc_a_pub (KHÔNG được tính vào total_interactions)
+        Report.objects.create(reporter=self.user_b, document=doc_a_pub, reason=Report.Reason.SPAM)
+        Report.objects.create(reporter=self.user_c, document=doc_a_pub, reason=Report.Reason.OTHER)
+
+        # Kiểm tra User A (kể cả khi truyền giả mạo ?user_id=, ?uploader=, ?owner=)
+        self.client.force_login(self.user_a)
+        with CaptureQueriesContext(connection) as ctx:
+            res_a = self.client.get(self.url, {
+                'user_id': self.user_b.pk,
+                'uploader': self.moderator.pk,
+                'owner': self.superuser.pk,
+            })
+        self.assertEqual(res_a.status_code, 200)
+
+        # Xác nhận không có query nào chứa IN (SELECT ... LIMIT ...) (chống MySQL Error 1235)
+        for q in ctx.captured_queries:
+            sql_upper = q['sql'].upper()
+            if 'IN (SELECT' in sql_upper:
+                self.assertNotIn('LIMIT', sql_upper.split('IN (SELECT', 1)[1])
+
+        kpi_a = res_a.context['kpi']
+        self.assertEqual(kpi_a['total_documents'], 4)
+        self.assertEqual(kpi_a['total_views'], 2)
+        self.assertEqual(kpi_a['total_favorites'], 2)
+        self.assertEqual(kpi_a['total_downloads'], 3)
+        self.assertEqual(kpi_a['total_visible_comments'], 3)
+        self.assertEqual(kpi_a['total_ratings'], 2)
+        self.assertEqual(kpi_a['total_interactions'], 7)  # 2 fav + 3 visible_cmt + 2 ratings (0 report)
+        self.assertEqual(kpi_a['avg_rating'], 4.0)
+
+        # Xác nhận không nhân bản kết quả từng dòng
+        docs_map = {d.pk: d for d in res_a.context['documents']}
+        self.assertEqual(set(docs_map.keys()), {doc_a_pub.pk, doc_a_priv.pk, doc_a_pend.pk, doc_a_rej.pk})
+        pub_row = docs_map[doc_a_pub.pk]
+        self.assertEqual(pub_row.views_count, 2)
+        self.assertEqual(pub_row.favorites_count, 2)
+        self.assertEqual(pub_row.visible_comments_count, 3)
+        self.assertEqual(pub_row.ratings_count, 2)
+        self.assertEqual(pub_row.total_interactions, 7)
+        self.assertEqual(pub_row.downloads_log_count, 3)
+
+        # Không lộ dữ liệu người khác và không lộ nội dung bình luận
+        self.assertNotContains(res_a, doc_b.title)
+        self.assertNotContains(res_a, doc_mod.title)
+        self.assertNotContains(res_a, 'NỘI DUNG BÌNH LUẬN BÍ MẬT 1')
+        self.assertNotContains(res_a, 'BÌNH LUẬN ĐÃ BỊ ẨN')
+
+        # Moderator chỉ thấy tài liệu của chính Moderator, không thấy dữ liệu toàn hệ thống ở trang này
+        self.client.force_login(self.moderator)
+        res_mod = self.client.get(self.url)
+        self.assertEqual(res_mod.context['kpi']['total_documents'], 1)
+        self.assertEqual([d.pk for d in res_mod.context['documents']], [doc_mod.pk])
+        self.assertNotContains(res_mod, doc_a_pub.title)
+
+        # User B chỉ thấy tài liệu của B
+        self.client.force_login(self.user_b)
+        res_b = self.client.get(self.url)
+        self.assertEqual(res_b.context['kpi']['total_documents'], 1)
+        self.assertEqual(res_b.context['kpi']['total_downloads'], 1)
+        self.assertEqual(res_b.context['kpi']['total_favorites'], 1)
+
+    def test_sorting_and_pagination_within_user_scope(self):
+        # Tạo 12 tài liệu cho user_a và 3 tài liệu nhiễu cho user_b
+        docs = []
+        for i in range(12):
+            doc = self._create_doc(self.user_a, f'Tài liệu Sort #{i:02d}', f'sort-a-{i:02d}')
+            Document.objects.filter(pk=doc.pk).update(views_count=(i + 1) * 5)
+            # Tạo số lượng favorites / downloads / interactions phân biệt
+            if i % 3 == 0:
+                Favorite.objects.create(user=self.user_b, document=doc)
+            if i % 2 == 0:
+                Download.objects.create(document=doc, user=self.user_b)
+            if i == 5:
+                Comment.objects.create(user=self.user_b, document=doc, content='c1', is_visible=True)
+                Comment.objects.create(user=self.user_c, document=doc, content='c2', is_visible=True)
+                Rating.objects.create(user=self.user_b, document=doc, score=5)
+            docs.append(doc)
+
+        for j in range(3):
+            b_doc = self._create_doc(self.user_b, f'Nhiễu User B #{j}', f'sort-b-{j}')
+            Document.objects.filter(pk=b_doc.pk).update(views_count=9999)
+
+        self.client.force_login(self.user_a)
+
+        # Kiểm tra phân trang không trùng và không thiếu (10 trang 1 + 2 trang 2 = 12)
+        p1 = self.client.get(self.url, {'sort': 'views', 'dir': 'desc', 'page': 1})
+        p2 = self.client.get(self.url, {'sort': 'views', 'dir': 'desc', 'page': 2})
+        ids_p1 = [d.pk for d in p1.context['documents']]
+        ids_p2 = [d.pk for d in p2.context['documents']]
+        self.assertEqual(len(ids_p1), 10)
+        self.assertEqual(len(ids_p2), 2)
+        self.assertEqual(len(set(ids_p1) | set(ids_p2)), 12)
+        self.assertEqual(set(ids_p1) & set(ids_p2), set())
+        # Tài liệu đầu trang 1 có views cao nhất (60)
+        self.assertEqual(p1.context['documents'][0].views_count, 60)
+
+        # Kiểm tra sắp xếp theo các tiêu chí bắt buộc
+        for sort_key, attr in (
+            ('views', 'views_count'),
+            ('favorites', 'favorites_count'),
+            ('comments', 'visible_comments_count'),
+            ('ratings', 'ratings_count'),
+            ('interactions', 'total_interactions'),
+            ('downloads', 'downloads_log_count'),
+        ):
+            r_desc = self.client.get(self.url, {'sort': sort_key, 'dir': 'desc'})
+            vals_desc = [getattr(d, attr) for d in r_desc.context['documents']]
+            self.assertEqual(vals_desc, sorted(vals_desc, reverse=True))
+
+            r_asc = self.client.get(self.url, {'sort': sort_key, 'dir': 'asc'})
+            vals_asc = [getattr(d, attr) for d in r_asc.context['documents']]
+            self.assertEqual(vals_asc, sorted(vals_asc))
 

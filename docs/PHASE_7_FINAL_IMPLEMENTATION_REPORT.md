@@ -27,7 +27,7 @@ Hệ thống vận hành theo kiến trúc Django MVT 6 app chuyên biệt (`acc
 
 ## 4. Đánh giá hiệu năng & cơ sở dữ liệu (Performance Review)
 - Sử dụng `select_related`, `Count`/`Avg`/`Q` gộp điều kiện và `F()` expression cho `downloads_count`.
-- Bổ sung phân trang `15` mục/trang cho `my_documents_view` ([documents/views.py](file:///d:/GraduationProject/document_sharing/documents/views.py)).
+- Bổ sung phân trang `15` mục/trang cho `my_documents_view` ([documents/views.py](../documents/views.py)).
 - Nhóm dữ liệu theo ngày 30 ngày trên Admin Dashboard dùng `DATE(CONVERT_TZ(field, '+00:00', '+07:00'))` tương thích MySQL 8.4 theo `TIME_ZONE = 'Asia/Ho_Chi_Minh'`.
 - Context processor `unread_notifications_count` bỏ qua truy vấn CSDL đối với Guest.
 
@@ -41,21 +41,21 @@ Hệ thống vận hành theo kiến trúc Django MVT 6 app chuyên biệt (`acc
 - Kết quả trên MySQL test database (`test_document_sharing`): **139/139 tests passed** (`0` failures, `0` errors, thời gian `206.975s`).
 
 ## 7. Các chỉnh sửa UI/UX đã thực hiện ở Phase 7
-- Sửa form tìm kiếm `action="#"` trên [templates/home.html](file:///d:/GraduationProject/document_sharing/templates/home.html) thành `{% url 'documents:search' %}` và bổ sung các nút điều hướng nhanh (`Khám phá tài liệu`, `Duyệt danh mục`, `Tải tài liệu lên` / `Đăng ký tài khoản`).
-- Chuẩn hóa bố cục và Việt hóa nhãn `"Staff Member"` → `"Nhân sự quản trị (Staff)"` cùng liên kết thẻ `"Tài liệu đã đăng"` tới `documents:my_list` trên [templates/accounts/profile.html](file:///d:/GraduationProject/document_sharing/templates/accounts/profile.html).
-- Bổ sung fallback an toàn khi Chart.js CDN không tải được hoặc tắt JavaScript trên [templates/dashboard/admin_dashboard.html](file:///d:/GraduationProject/document_sharing/templates/dashboard/admin_dashboard.html) (hiển thị thông báo tiếng Việt, giữ nguyên KPI và bảng số liệu).
-- Bổ sung phân trang Bootstrap cho danh sách tài liệu cá nhân ([templates/documents/document_list_mine.html](file:///d:/GraduationProject/document_sharing/templates/documents/document_list_mine.html)).
+- Sửa form tìm kiếm `action="#"` trên [templates/home.html](../templates/home.html) thành `{% url 'documents:search' %}` và bổ sung các nút điều hướng nhanh (`Khám phá tài liệu`, `Duyệt danh mục`, `Tải tài liệu lên` / `Đăng ký tài khoản`).
+- Chuẩn hóa bố cục và Việt hóa nhãn `"Staff Member"` → `"Nhân sự quản trị (Staff)"` cùng liên kết thẻ `"Tài liệu đã đăng"` tới `documents:my_list` trên [templates/accounts/profile.html](../templates/accounts/profile.html).
+- Bổ sung fallback an toàn khi Chart.js CDN không tải được hoặc tắt JavaScript trên [templates/dashboard/admin_dashboard.html](../templates/dashboard/admin_dashboard.html) (hiển thị thông báo tiếng Việt, giữ nguyên KPI và bảng số liệu).
+- Bổ sung phân trang Bootstrap cho danh sách tài liệu cá nhân ([templates/documents/document_list_mine.html](../templates/documents/document_list_mine.html)).
 
 ## 8. Bộ tài liệu đã tạo
-- [README.md](file:///d:/GraduationProject/document_sharing/README.md)
-- [docs/INSTALLATION_GUIDE.md](file:///d:/GraduationProject/document_sharing/docs/INSTALLATION_GUIDE.md)
-- [docs/USER_GUIDE.md](file:///d:/GraduationProject/document_sharing/docs/USER_GUIDE.md)
-- [docs/TECHNICAL_DOCUMENTATION.md](file:///d:/GraduationProject/document_sharing/docs/TECHNICAL_DOCUMENTATION.md)
-- [docs/DATABASE_DESIGN.md](file:///d:/GraduationProject/document_sharing/docs/DATABASE_DESIGN.md)
-- [docs/TEST_REPORT.md](file:///d:/GraduationProject/document_sharing/docs/TEST_REPORT.md)
-- [docs/PROJECT_FINAL_REPORT.md](file:///d:/GraduationProject/document_sharing/docs/PROJECT_FINAL_REPORT.md)
-- [docs/DEMO_GUIDE.md](file:///d:/GraduationProject/document_sharing/docs/DEMO_GUIDE.md)
-- [docs/PHASE_7_FINAL_IMPLEMENTATION_REPORT.md](file:///d:/GraduationProject/document_sharing/docs/PHASE_7_FINAL_IMPLEMENTATION_REPORT.md)
+- [README.md](../README.md)
+- [docs/INSTALLATION_GUIDE.md](INSTALLATION_GUIDE.md)
+- [docs/USER_GUIDE.md](USER_GUIDE.md)
+- [docs/TECHNICAL_DOCUMENTATION.md](TECHNICAL_DOCUMENTATION.md)
+- [docs/DATABASE_DESIGN.md](DATABASE_DESIGN.md)
+- [docs/TEST_REPORT.md](TEST_REPORT.md)
+- [docs/PROJECT_FINAL_REPORT.md](PROJECT_FINAL_REPORT.md)
+- [docs/DEMO_GUIDE.md](DEMO_GUIDE.md)
+- [docs/PHASE_7_FINAL_IMPLEMENTATION_REPORT.md](PHASE_7_FINAL_IMPLEMENTATION_REPORT.md)
 
 ## 9. Vệ sinh Git & Tệp dự án (Git Hygiene)
 - Xác nhận `.gitignore` loại trừ `.env`, `.venv/`, `__pycache__/`, `db.sqlite3`, `media/`, `private_media/`, `*.log`.
@@ -73,7 +73,7 @@ Hệ thống vận hành theo kiến trúc Django MVT 6 app chuyên biệt (`acc
 - Kiểm tra tệp tải lên dựa trên phần mở rộng, dung lượng, magic bytes và cấu trúc file, chưa tích hợp quét virus độc lập.
 
 ## 12. Công việc thủ công còn lại cho sinh viên trước khi nộp & bảo vệ
-1. Điền thông tin Trường, Khoa, Sinh viên, MSSV, Giảng viên hướng dẫn và chèn ảnh chụp màn hình ứng dụng vào các vị trí `[Placeholder: ...]` trong [docs/PROJECT_FINAL_REPORT.md](file:///d:/GraduationProject/document_sharing/docs/PROJECT_FINAL_REPORT.md).
-2. Chuẩn bị các tài khoản demo (`<ADMIN_USER>`, `<MOD_USER>`, `<MEMBER_A>`, `<MEMBER_B>`) và 1–2 tệp PDF mẫu sạch theo [docs/DEMO_GUIDE.md](file:///d:/GraduationProject/document_sharing/docs/DEMO_GUIDE.md) trước buổi bảo vệ.
+1. Điền thông tin Trường, Khoa, Sinh viên, MSSV, Giảng viên hướng dẫn và chèn ảnh chụp màn hình ứng dụng vào các vị trí `[Placeholder: ...]` trong [docs/PROJECT_FINAL_REPORT.md](PROJECT_FINAL_REPORT.md).
+2. Chuẩn bị các tài khoản demo (`<ADMIN_USER>`, `<MOD_USER>`, `<MEMBER_A>`, `<MEMBER_B>`) và 1–2 tệp PDF mẫu sạch theo [docs/DEMO_GUIDE.md](DEMO_GUIDE.md) trước buổi bảo vệ.
 3. Chạy thử toàn bộ kịch bản demo 12 bước trên trình duyệt thực tế (`Chrome` / `Edge`) ở các kích thước màn hình Desktop và Mobile để chụp ảnh minh họa cho báo cáo.
 4. Thực hiện `git add` / `git commit` có kiểm soát sau khi rà soát `git status` trước khi đóng gói bàn giao mã nguồn.

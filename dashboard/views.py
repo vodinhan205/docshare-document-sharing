@@ -5,10 +5,23 @@ from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
 from django.db import connection
-from django.db.models import Avg, Count, DateField, F, Func, Q, Value
-from django.db.models.functions import TruncDate
+from django.db.models import (
+    Avg,
+    Count,
+    DateField,
+    F,
+    Func,
+    IntegerField,
+    OuterRef,
+    Q,
+    Subquery,
+    Sum,
+    Value,
+)
+from django.db.models.functions import Coalesce, TruncDate
 from django.shortcuts import render
 from django.utils import timezone
+from django.views.decorators.http import require_GET
 
 from categories.models import Category
 from comments.models import Comment
@@ -268,4 +281,154 @@ def moderator_dashboard_view(request):
         'hidden_comments_page': hidden_comments_page,
         'recent_moderated_documents': recent_moderated_documents,
         'recent_resolved_reports': recent_resolved_reports,
+    })
+
+
+PERSONAL_STATS_SORT_OPTIONS = {
+    'views': ('views_count', 'Lượt xem'),
+    'favorites': ('favorites_count', 'Yêu thích hiện tại'),
+    'comments': ('visible_comments_count', 'Bình luận hiển thị'),
+    'ratings': ('ratings_count', 'Lượt đánh giá'),
+    'interactions': ('total_interactions', 'Tổng tương tác'),
+    'downloads': ('downloads_log_count', 'Lượt tải xuống'),
+    'newest': ('created_at', 'Ngày tải lên'),
+}
+
+
+def _doc_count_subquery(model_cls, **extra_filters):
+    """
+    Correlated scalar subquery đếm bản ghi liên kết theo từng Document trên MySQL 8.4.
+    Tránh nhân bản dòng (Cartesian multiplication) khi kết hợp nhiều quan hệ 1-N
+    và không dùng __in với QuerySet có LIMIT.
+    """
+    qs = model_cls.objects.filter(document_id=OuterRef('pk'), **extra_filters).order_by()
+    return Coalesce(
+        Subquery(
+            qs.values('document_id').annotate(c=Count('id')).values('c')[:1],
+            output_field=IntegerField(),
+        ),
+        Value(0),
+        output_field=IntegerField(),
+    )
+
+
+def _short_chart_label(title: str, max_len: int = 28) -> str:
+    title = (title or '').strip()
+    if len(title) <= max_len:
+        return title
+    return f'{title[:max_len - 3]}...'
+
+
+@login_required
+@require_GET
+def my_statistics_view(request):
+    """
+    Trang "Thống kê tài liệu của tôi" dành cho mọi người dùng đã đăng nhập.
+    - Nguồn sở hữu duy nhất là `request.user`, tuyệt đối bỏ qua mọi tham số user_id/uploader từ client.
+    - Bao gồm toàn bộ tài liệu do chính người dùng tải lên (Public, Private, Pending, Approved, Rejected).
+    - Không sử dụng dữ liệu bình luận chi tiết hay dữ liệu người dùng khác.
+    """
+    user_docs_qs = Document.objects.filter(uploader=request.user)
+
+    # 1. KPI tổng quan bằng truy vấn độc lập (không join chéo nhiều bảng 1-N)
+    doc_agg = user_docs_qs.aggregate(
+        total_documents=Count('id'),
+        total_views=Coalesce(Sum('views_count'), Value(0)),
+    )
+    total_documents = doc_agg['total_documents'] or 0
+    total_views = doc_agg['total_views'] or 0
+
+    total_favorites = Favorite.objects.filter(document__uploader=request.user).count()
+    total_downloads = Download.objects.filter(document__uploader=request.user).count()
+    total_visible_comments = Comment.objects.filter(
+        document__uploader=request.user,
+        is_visible=True,
+    ).count()
+    rating_agg = Rating.objects.filter(document__uploader=request.user).aggregate(
+        total_ratings=Count('id'),
+        avg_rating=Avg('score'),
+    )
+    total_ratings = rating_agg['total_ratings'] or 0
+    avg_rating = rating_agg['avg_rating']
+    total_interactions = total_favorites + total_visible_comments + total_ratings
+
+    # 2. QuerySet chi tiết từng tài liệu kèm correlated subqueries
+    sort_key = request.GET.get('sort', 'views').strip().lower()
+    if sort_key not in PERSONAL_STATS_SORT_OPTIONS:
+        sort_key = 'views'
+
+    sort_dir = request.GET.get('dir', 'desc').strip().lower()
+    if sort_dir not in ('asc', 'desc'):
+        sort_dir = 'desc'
+
+    sort_field = PERSONAL_STATS_SORT_OPTIONS[sort_key][0]
+    if sort_dir == 'asc':
+        order_fields = (sort_field, 'id')
+    else:
+        order_fields = (f'-{sort_field}', '-id')
+
+    annotated_docs_qs = (
+        user_docs_qs.select_related('category')
+        .annotate(
+            favorites_count=_doc_count_subquery(Favorite),
+            visible_comments_count=_doc_count_subquery(Comment, is_visible=True),
+            ratings_count=_doc_count_subquery(Rating),
+            downloads_log_count=_doc_count_subquery(Download),
+        )
+        .annotate(
+            total_interactions=F('favorites_count') + F('visible_comments_count') + F('ratings_count')
+        )
+    )
+
+    ordered_docs_qs = annotated_docs_qs.order_by(*order_fields)
+    paginator = Paginator(ordered_docs_qs, 10)
+    page_obj = paginator.get_page(request.GET.get('page'))
+    page_docs = list(page_obj.object_list)
+
+    # 3. Bộ dữ liệu Top-10 thực tế cho biểu đồ (không bịa chuỗi thời gian cho views_count)
+    top_views_docs = list(
+        user_docs_qs.order_by('-views_count', '-id').only('id', 'title', 'views_count')[:10]
+    )
+    top_dl_fav_docs = list(
+        annotated_docs_qs.order_by('-downloads_log_count', '-favorites_count', '-id')[:10]
+    )
+    top_inter_docs = list(
+        annotated_docs_qs.order_by('-total_interactions', '-id')[:10]
+    )
+
+    chart_data = {
+        'views_by_doc': {
+            'labels': [_short_chart_label(d.title) for d in top_views_docs],
+            'counts': [d.views_count for d in top_views_docs],
+        },
+        'downloads_favorites_by_doc': {
+            'labels': [_short_chart_label(d.title) for d in top_dl_fav_docs],
+            'downloads': [d.downloads_log_count for d in top_dl_fav_docs],
+            'favorites': [d.favorites_count for d in top_dl_fav_docs],
+        },
+        'interactions_by_doc': {
+            'labels': [_short_chart_label(d.title) for d in top_inter_docs],
+            'favorites': [d.favorites_count for d in top_inter_docs],
+            'comments': [d.visible_comments_count for d in top_inter_docs],
+            'ratings': [d.ratings_count for d in top_inter_docs],
+        },
+    }
+
+    return render(request, 'dashboard/my_statistics.html', {
+        'kpi': {
+            'total_documents': total_documents,
+            'total_views': total_views,
+            'total_interactions': total_interactions,
+            'total_favorites': total_favorites,
+            'total_downloads': total_downloads,
+            'total_visible_comments': total_visible_comments,
+            'total_ratings': total_ratings,
+            'avg_rating': round(float(avg_rating), 2) if avg_rating is not None else None,
+        },
+        'page_obj': page_obj,
+        'documents': page_docs,
+        'sort_options': PERSONAL_STATS_SORT_OPTIONS,
+        'selected_sort': sort_key,
+        'selected_dir': sort_dir,
+        'chart_data': chart_data,
     })

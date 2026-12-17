@@ -199,6 +199,9 @@ def document_detail_view(request, slug):
         raise PermissionDenied('Bạn không có quyền xem thông tin tài liệu này.')
 
     is_owner = request.user.is_authenticated and doc.uploader_id == request.user.id
+    if request.method == 'GET' and not is_owner:
+        Document.objects.filter(pk=doc.pk).update(views_count=F('views_count') + 1)
+        doc.views_count += 1
     can_download = can_download_document(request.user, doc)
     can_favorite = (doc.status == Document.Status.APPROVED and doc.visibility == Document.Visibility.PUBLIC)
     is_favorited = (

@@ -21,7 +21,7 @@ Hai permission tường minh được khai báo trên model unmanaged `dashboard
 | **Administrators** (12 perms) | Cho phép (`200 OK`) | Cho phép (`200 OK`) | Chỉ xem/thao tác thông báo của chính mình |
 | **Superuser** | Cho phép (`200 OK`) | Cho phép (`200 OK`) | Chỉ xem/thao tác thông báo của chính mình |
 
-Kiểm tra quyền được thực thi phía server trong [dashboard/permissions.py](file:///d:/GraduationProject/document_sharing/dashboard/permissions.py) bằng `user.has_perm(...)` / `user.is_superuser`; không dựa vào `is_staff`, `is_authenticated` hay tên Group.
+Kiểm tra quyền được thực thi phía server trong [dashboard/permissions.py](../dashboard/permissions.py) bằng `user.has_perm(...)` / `user.is_superuser`; không dựa vào `is_staff`, `is_authenticated` hay tên Group.
 
 ---
 
@@ -54,7 +54,7 @@ Kiểm tra quyền được thực thi phía server trong [dashboard/permissions
 
 ## 4. LƯỢC ĐỒ `Notification` & VÒNG ĐỜI SỰ KIỆN
 
-### 4.1. Lược đồ model ([notifications/models.py](file:///d:/GraduationProject/document_sharing/notifications/models.py))
+### 4.1. Lược đồ model ([notifications/models.py](../notifications/models.py))
 Bảng dữ liệu `notifications_notification`:
 - `recipient`: `ForeignKey(AUTH_USER_MODEL, on_delete=CASCADE, related_name='notifications')`
 - `actor`: `ForeignKey(AUTH_USER_MODEL, on_delete=SET_NULL, null=True, blank=True)`
@@ -70,11 +70,11 @@ Bảng dữ liệu `notifications_notification`:
 - **Indexes**: `notif_recip_read_idx` (`recipient`, `is_read`), `notif_recip_created_idx` (`recipient`, `-created_at`), `notif_type_idx` (`notification_type`).
 - **Liên kết an toàn**: `get_target_url()` chỉ sinh URL nội bộ đã kiểm chứng từ `notification_type` và đối tượng liên quan; trả về `None` (hiển thị thông báo fallback) nếu đối tượng bị xóa hoặc không còn khả dụng công khai.
 
-### 4.2. Vòng đời kích hoạt sự kiện ([notifications/services.py](file:///d:/GraduationProject/document_sharing/notifications/services.py))
+### 4.2. Vòng đời kích hoạt sự kiện ([notifications/services.py](../notifications/services.py))
 - Đăng ký tạo thông báo qua `transaction.on_commit(...)` bên trong `with transaction.atomic():` tại:
-  - [documents/moderation_views.py](file:///d:/GraduationProject/document_sharing/documents/moderation_views.py): Phê duyệt / Từ chối tài liệu (kèm `rejection_reason` được Django autoescape khi hiển thị).
-  - [documents/report_views.py](file:///d:/GraduationProject/document_sharing/documents/report_views.py): Chuyển trạng thái Report sang `Reviewing`, `Resolved`, `Dismissed`.
-  - [comments/views.py](file:///d:/GraduationProject/document_sharing/comments/views.py): Ẩn (`comment_hide_view`) và khôi phục (`comment_restore_view`) bình luận.
+  - [documents/moderation_views.py](../documents/moderation_views.py): Phê duyệt / Từ chối tài liệu (kèm `rejection_reason` được Django autoescape khi hiển thị).
+  - [documents/report_views.py](../documents/report_views.py): Chuyển trạng thái Report sang `Reviewing`, `Resolved`, `Dismissed`.
+  - [comments/views.py](../comments/views.py): Ẩn (`comment_hide_view`) và khôi phục (`comment_restore_view`) bình luận.
 - **Bảo đảm toàn vẹn**:
   - Không gửi thông báo nếu `actor_id == recipient_id` (người dùng tự thao tác).
   - Không tạo thông báo trùng lặp nếu trạng thái trước và sau không thay đổi.
@@ -84,10 +84,10 @@ Bảng dữ liệu `notifications_notification`:
 
 ## 5. DANH SÁCH URL MỚI
 
-- **Dashboard ([dashboard/urls.py](file:///d:/GraduationProject/document_sharing/dashboard/urls.py))**:
+- **Dashboard ([dashboard/urls.py](../dashboard/urls.py))**:
   - `GET /dashboard/admin/` (`dashboard:admin`)
   - `GET /dashboard/moderator/` (`dashboard:moderator`)
-- **Notifications ([notifications/urls.py](file:///d:/GraduationProject/document_sharing/notifications/urls.py))**:
+- **Notifications ([notifications/urls.py](../notifications/urls.py))**:
   - `GET /notifications/` (`notifications:list` — phân trang 20/trang, hỗ trợ lọc `all`/`unread`, `GET` không làm thay đổi trạng thái)
   - `POST /notifications/<id>/read/` (`notifications:mark_read` — POST + CSRF, idempotent, khóa theo `recipient=request.user`)
   - `POST /notifications/read-all/` (`notifications:mark_all_read` — POST + CSRF, chỉ cập nhật của `request.user`)
@@ -97,8 +97,8 @@ Bảng dữ liệu `notifications_notification`:
 
 ## 6. TỐI ƯU TRUY VẤN & TƯƠNG THÍCH MYSQL 8.4
 
-1. **Nhóm theo ngày theo múi giờ `Asia/Ho_Chi_Minh` trên Windows MySQL 8.4**: MySQL trên Windows chưa nạp bảng tên múi giờ `mysql.time_zone_name` khiến `CONVERT_TZ(col, 'UTC', 'Asia/Ho_Chi_Minh')` (được sinh bởi `TruncDate(..., tzinfo=...)`) trả `NULL`. Hàm `_local_date_expr()` trong [dashboard/views.py](file:///d:/GraduationProject/document_sharing/dashboard/views.py) tự tính offset hiện hành (`+07:00`) và dùng `DATE(CONVERT_TZ(field, '+00:00', '+07:00'))` chuẩn ORM cho MySQL, bảo đảm quy đổi chính xác các mốc giao ngày (ví dụ `18:30 UTC` -> `01:30+07:00` ngày hôm sau).
-2. **Bảo vệ Check Constraint khi xóa `Report` có `Notification` tham chiếu (`cascade_without_nulling`)**: Khi `Notification.related_report` dùng `on_delete=SET_NULL`, Django `Collector` chuyển từ `fast_delete` sang `CASCADE` trên `Report.document`/`Report.comment` (vốn nullable kèm `CheckConstraint('report_exactly_one_target')`) và cố `UPDATE SET fk=NULL` trước khi xóa trên MySQL 8.4 (`can_defer_constraint_checks=False`). Hàm `cascade_without_nulling` trong [documents/models.py](file:///d:/GraduationProject/document_sharing/documents/models.py) thu thập `Report` với `nullable=False` để xóa trực tiếp `Report` trước khi xóa `Document`/`Comment`, giữ nguyên toàn vẹn dữ liệu và tương thích hoàn toàn với `pre_delete` signals bảo vệ báo cáo đang mở.
+1. **Nhóm theo ngày theo múi giờ `Asia/Ho_Chi_Minh` trên Windows MySQL 8.4**: MySQL trên Windows chưa nạp bảng tên múi giờ `mysql.time_zone_name` khiến `CONVERT_TZ(col, 'UTC', 'Asia/Ho_Chi_Minh')` (được sinh bởi `TruncDate(..., tzinfo=...)`) trả `NULL`. Hàm `_local_date_expr()` trong [dashboard/views.py](../dashboard/views.py) tự tính offset hiện hành (`+07:00`) và dùng `DATE(CONVERT_TZ(field, '+00:00', '+07:00'))` chuẩn ORM cho MySQL, bảo đảm quy đổi chính xác các mốc giao ngày (ví dụ `18:30 UTC` -> `01:30+07:00` ngày hôm sau).
+2. **Bảo vệ Check Constraint khi xóa `Report` có `Notification` tham chiếu (`cascade_without_nulling`)**: Khi `Notification.related_report` dùng `on_delete=SET_NULL`, Django `Collector` chuyển từ `fast_delete` sang `CASCADE` trên `Report.document`/`Report.comment` (vốn nullable kèm `CheckConstraint('report_exactly_one_target')`) và cố `UPDATE SET fk=NULL` trước khi xóa trên MySQL 8.4 (`can_defer_constraint_checks=False`). Hàm `cascade_without_nulling` trong [documents/models.py](../documents/models.py) thu thập `Report` với `nullable=False` để xóa trực tiếp `Report` trước khi xóa `Document`/`Comment`, giữ nguyên toàn vẹn dữ liệu và tương thích hoàn toàn với `pre_delete` signals bảo vệ báo cáo đang mở.
 3. **Index & Query**: Bổ sung `dl_downloaded_at_idx` trên `Download(-downloaded_at)`; gộp điều kiện đếm bằng `Count(..., filter=Q(...))`; dùng `select_related` trên mọi danh sách/hàng đợi; context processor `unread_notifications_count` bỏ qua truy vấn với Guest.
 
 ---

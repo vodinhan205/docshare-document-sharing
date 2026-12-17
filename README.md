@@ -12,7 +12,7 @@
 - **Tìm kiếm, Lọc & Tải xuống an toàn**: Tìm kiếm toàn văn theo tiêu đề/mô tả/tên tệp gốc, lọc theo danh mục, định dạng và tiêu chí sắp xếp; tải xuống qua Protected Download View (`FileResponse`, `X-Content-Type-Options: nosniff`) có ghi nhận bảng `Download` (hỗ trợ cả Khách cho tài liệu `Public + Approved`).
 - **Tương tác cộng đồng**: Yêu thích tài liệu (`Favorite`), bình luận thảo luận (`Comment` hỗ trợ sửa/xóa của tác giả và ẩn/khôi phục kiểm duyệt), đánh giá 1–5 sao (`Rating` tính trung bình bằng ORM), gửi và theo dõi báo cáo vi phạm (`Report` cho tài liệu hoặc bình luận).
 - **Bảo vệ toàn vẹn dữ liệu báo cáo**: Cấm xóa `Document` và `Comment` đang có báo cáo ở trạng thái `Chờ xử lý` (`pending`) hoặc `Đang xem xét` (`reviewing`) trên mọi đường xóa (`Model.delete()`, `QuerySet.delete()`, cascade deletion, Django Admin bulk delete) bằng `pre_delete` signals và `cascade_without_nulling`.
-- **Thông báo & Dashboards**: Trung tâm thông báo cá nhân (`/notifications/`) kích hoạt qua `transaction.on_commit()`, chuông thông báo trên thanh điều hướng, **Moderator Dashboard** (`/dashboard/moderator/`) và **Admin Dashboard** (`/dashboard/admin/`) tổng hợp KPI + biểu đồ 30 ngày theo múi giờ `Asia/Ho_Chi_Minh`.
+- **Thông báo, Thống kê cá nhân & Dashboards**: Trung tâm thông báo cá nhân (`/notifications/`) kích hoạt qua `transaction.on_commit()`, chuông thông báo trên thanh điều hướng; trang **Thống kê tài liệu của tôi** (`/dashboard/my-statistics/`) cho mọi người dùng đã đăng nhập theo dõi lượt xem, yêu thích hiện tại, bình luận hiển thị, đánh giá, tương tác và lượt tải của riêng tài liệu mình tải lên; **Moderator Dashboard** (`/dashboard/moderator/`) và **Admin Dashboard** (`/dashboard/admin/`) tổng hợp KPI + biểu đồ 30 ngày theo múi giờ `Asia/Ho_Chi_Minh`.
 
 ---
 
@@ -36,7 +36,7 @@ document_sharing/
 ├── documents/                  # Document, Download, Favorite, Rating, Report, Storage, Validators, Moderation
 ├── comments/                   # Comment model, CRUD bình luận, ẩn/khôi phục kiểm duyệt & pre_delete signal
 ├── notifications/              # Notification model, services (on_commit), context processor & views
-├── dashboard/                  # DashboardAccess permissions, Admin/Moderator Dashboards & seed_demo_data
+├── dashboard/                  # DashboardAccess permissions, Admin/Moderator Dashboards, Thống kê cá nhân & seed_demo_data
 ├── templates/                  # Giao diện Bootstrap 5.3 kế thừa base.html (tiếng Việt)
 ├── static/                     # Tệp tĩnh CSS/JS tùy biến
 ├── media/                      # Public storage cho ảnh đại diện (không track trong Git)
@@ -104,11 +104,25 @@ document_sharing/
    ```
    Truy cập ứng dụng tại `http://127.0.0.1:8000/`.
 
-Chi tiết đầy đủ xem tại [docs/INSTALLATION_GUIDE.md](file:///d:/GraduationProject/document_sharing/docs/INSTALLATION_GUIDE.md).
+Chi tiết đầy đủ xem tại [docs/INSTALLATION_GUIDE.md](docs/INSTALLATION_GUIDE.md).
 
 ---
 
-## 5. Kiểm tra hệ thống & Chạy kiểm thử tự động
+## 5. Tài liệu dự án (Documentation Index)
+
+- [Hướng dẫn cài đặt (Windows 10/11)](docs/INSTALLATION_GUIDE.md)
+- [Hướng dẫn sử dụng theo vai trò](docs/USER_GUIDE.md)
+- [Tài liệu kỹ thuật hệ thống](docs/TECHNICAL_DOCUMENTATION.md)
+- [Thiết kế cơ sở dữ liệu MySQL 8.4](docs/DATABASE_DESIGN.md)
+- [Bộ sơ đồ Use Case & ERD](docs/USE_CASE_AND_ERD_DIAGRAMS.md)
+- [Báo cáo kiểm thử tự động](docs/TEST_REPORT.md)
+- [Kịch bản trình diễn (Demo Guide)](docs/DEMO_GUIDE.md)
+- [Báo cáo tổng kết đồ án tốt nghiệp](docs/PROJECT_FINAL_REPORT.md)
+- [Báo cáo triển khai Thống kê tài liệu cá nhân](docs/PHASE_8_PERSONAL_ANALYTICS_IMPLEMENTATION_REPORT.md)
+
+---
+
+## 6. Kiểm tra hệ thống & Chạy kiểm thử tự động
 
 ```powershell
 .\.venv\Scripts\python.exe manage.py check
@@ -116,11 +130,11 @@ Chi tiết đầy đủ xem tại [docs/INSTALLATION_GUIDE.md](file:///d:/Gradua
 .\.venv\Scripts\python.exe manage.py test accounts categories documents comments notifications dashboard
 ```
 
-Trạng thái đã kiểm chứng gần nhất: **139/139** automated tests passed (`0` failures, `0` errors) trên MySQL test database. Xem chi tiết tại [docs/TEST_REPORT.md](file:///d:/GraduationProject/document_sharing/docs/TEST_REPORT.md).
+Trạng thái đã kiểm chứng gần nhất: **143/143** automated tests passed (`0` failures, `0` errors) trên MySQL test database (`test_document_sharing`). Xem chi tiết tại [docs/TEST_REPORT.md](docs/TEST_REPORT.md).
 
 ---
 
-## 6. Xử lý sự cố thường gặp
+## 7. Xử lý sự cố thường gặp
 
 - **`ImproperlyConfigured: Biến môi trường SECRET_KEY không được để trống` / `Thiếu các biến cấu hình cơ sở dữ liệu`**: Kiểm tra xem tệp `.env` đã tồn tại ở thư mục gốc `document_sharing/` và đã điền đủ `SECRET_KEY`, `DB_NAME`, `DB_USER`, `DB_PASSWORD` hay chưa.
 - **Lỗi `mysqlclient` không kết nối được MySQL**: Đảm bảo dịch vụ MySQL 8.4 đang chạy, thông tin `DB_HOST`/`DB_PORT`/`DB_USER`/`DB_PASSWORD` khớp, và tài khoản có quyền trên cả `document_sharing` lẫn `test_document_sharing` (khi chạy `manage.py test`).
@@ -128,7 +142,7 @@ Trạng thái đã kiểm chứng gần nhất: **139/139** automated tests pass
 
 ---
 
-## 7. Sao lưu & Khôi phục cơ bản
+## 8. Sao lưu & Khôi phục cơ bản
 
 1. **Sao lưu dữ liệu MySQL**:
    ```powershell

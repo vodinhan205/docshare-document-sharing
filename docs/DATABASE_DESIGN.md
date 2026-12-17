@@ -227,3 +227,11 @@ erDiagram
 
 ### 2.10. `dashboard.DashboardAccess` (Unmanaged Model)
 - `managed = False`, `default_permissions = ()` — không tạo bảng vật lý trong MySQL, chỉ dùng để đăng ký hai permission tường minh `dashboard.view_admin_dashboard` và `dashboard.view_moderator_dashboard` trong `auth_permission`.
+
+---
+
+## 3. Tái sử dụng Lược đồ cho "Thống kê tài liệu của tôi" & Cập nhật `views_count`
+
+- **Không thay đổi schema / không phát sinh migration**: Tính năng thống kê tài liệu cá nhân (`/dashboard/my-statistics/`) tái sử dụng hoàn toàn các bảng hiện hữu `documents_document`, `documents_favorite`, `documents_download`, `comments_comment`, `documents_rating` và `categories_category`.
+- **Phạm vi sở hữu**: Dựa trên khóa ngoại `Document.uploader` (`uploader_id = request.user.id`, `on_delete=PROTECT`), giữ nguyên toàn bộ ràng buộc `UniqueConstraint`, `CheckConstraint`, chỉ mục và chính sách xóa `pre_delete` / `cascade_without_nulling` đã thiết lập.
+- **Cơ chế tăng `Document.views_count`**: Cột `views_count` (`PositiveIntegerField`, mặc định `0`) được cập nhật nguyên tử bằng `F('views_count') + 1` trong `document_detail_view` khi có lượt truy cập `GET` hợp lệ từ người xem khác không phải chủ sở hữu (`not is_owner`). Cột này lưu bộ đếm tích lũy trọn đời và chưa lưu bảng nhật ký lượt xem theo thời gian.

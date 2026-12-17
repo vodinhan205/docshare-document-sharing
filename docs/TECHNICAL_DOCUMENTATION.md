@@ -14,12 +14,12 @@
 | `documents` | Lưu trữ riêng tư `PrivateDocumentStorage`, validators chữ ký tệp, `Document`, `Download`, `Favorite`, `Rating`, `Report`, kiểm duyệt tài liệu, tìm kiếm, protected download và `pre_delete` signal bảo vệ báo cáo mở. |
 | `comments` | Model `Comment`, bình luận trên tài liệu `Public + Approved`, ẩn/khôi phục mềm `is_visible`, `pre_delete` signal bảo vệ báo cáo mở. |
 | `notifications` | Model `Notification`, dịch vụ phát sinh thông báo bất đồng bộ logic qua `transaction.on_commit()`, context processor đếm chưa đọc và trung tâm thông báo cá nhân. |
-| `dashboard` | Khai báo permission `DashboardAccess`, Admin Dashboard (KPI + biểu đồ 30 ngày tương thích MySQL 8.4), Moderator Dashboard (hàng đợi kiểm duyệt phân trang) và lệnh `seed_demo_data`. |
+| `dashboard` | Khai báo permission `DashboardAccess`, Admin Dashboard (KPI + biểu đồ 30 ngày tương thích MySQL 8.4), Moderator Dashboard (hàng đợi kiểm duyệt phân trang), **Thống kê tài liệu cá nhân** (`my_statistics_view`) và lệnh `seed_demo_data`. |
 
 ---
 
 ## 3. Lược đồ dữ liệu & Quan hệ khóa ngoại cốt lõi
-Chi tiết đầy đủ bảng, ràng buộc và chỉ mục được trình bày trong [docs/DATABASE_DESIGN.md](file:///d:/GraduationProject/document_sharing/docs/DATABASE_DESIGN.md). Tổng quan các liên kết chính:
+Chi tiết đầy đủ bảng, ràng buộc và chỉ mục được trình bày trong [DATABASE_DESIGN.md](DATABASE_DESIGN.md). Tổng quan các liên kết chính:
 - `Document.category` → `Category` (`on_delete=PROTECT`)
 - `Document.uploader` → `CustomUser` (`on_delete=PROTECT`)
 - `Document.reviewed_by` → `CustomUser` (`on_delete=SET_NULL`, nullable)
@@ -65,8 +65,20 @@ Mọi view nhạy cảm kiểm tra trực tiếp bằng permission (`user.has_pe
 - **Báo cáo vi phạm (`Report`)**: Tuân thủ máy trạng thái `Report.ALLOWED_STATUS_TRANSITIONS`: `pending` → `reviewing`/`resolved`/`dismissed`; `reviewing` → `resolved`/`dismissed`; trạng thái kết thúc không thể chuyển tiếp (`400`). Chống xung đột lợi ích: `reporter` bị chặn `403` khi cố xử lý báo cáo của chính mình. Đóng/cập nhật báo cáo không tự động sửa/xóa tài liệu hay bình luận gốc.
 
 ### 5.4. Luồng Thông báo & Dashboards
-- **Notifications**: Các view kiểm duyệt tài liệu, xử lý báo cáo và ẩn/khôi phục bình luận gọi dịch vụ trong [notifications/services.py](file:///d:/GraduationProject/document_sharing/notifications/services.py) bên trong `transaction.atomic()`. Nhờ `transaction.on_commit()`, thông báo chỉ được ghi vào MySQL sau khi giao dịch chính commit thành công; tự loại trừ trường hợp `actor_id == recipient_id` và trạng thái không thay đổi.
+- **Notifications**: Các view kiểm duyệt tài liệu, xử lý báo cáo và ẩn/khôi phục bình luận gọi dịch vụ trong [notifications/services.py](../notifications/services.py) bên trong `transaction.atomic()`. Nhờ `transaction.on_commit()`, thông báo chỉ được ghi vào MySQL sau khi giao dịch chính commit thành công; tự loại trừ trường hợp `actor_id == recipient_id` và trạng thái không thay đổi.
 - **Admin Dashboard**: Thực thi truy vấn tổng hợp ORM thuần trên MySQL 8.4; riêng thống kê theo ngày 30 ngày qua sử dụng `DATE(CONVERT_TZ(field, '+00:00', '+07:00'))` để tương thích với MySQL Windows khi chưa nạp bảng tên múi giờ `mysql.time_zone_name`.
+
+### 5.5. Luồng Khám phá Tài liệu & Thống kê Tài liệu Cá nhân (`my_statistics_view`)
+- **Khám phá tài liệu công khai (`_filter_public_documents` trong `documents/views.py`)**: Để tương thích MySQL 8.4 và tránh lỗi `NotSupportedError 1235` (`LIMIT & IN/ALL/ANY/SOME subquery`), trang hiện tại được đánh giá qua `page_docs = list(page_obj.object_list)` (tối đa 12 bản ghi), sau đó truy vấn `Favorite.objects.filter(user=request.user, document_id__in=page_doc_ids)` bằng danh sách khóa chính tường minh.
+- **Ghi nhận lượt xem (`document_detail_view` trong `documents/views.py`)**: Khi `request.method == 'GET' and not is_owner` và đã vượt qua `can_view_document`, hệ thống tăng `views_count` nguyên tử bằng `Document.objects.filter(pk=doc.pk).update(views_count=F('views_count') + 1)`. Đây là bộ đếm tích lũy trọn đời (không ghi nhận lịch sử sự kiện theo ngày, không lọc trùng IP/session khi tải lại trang và không tính lượt tự xem của chủ sở hữu).
+- **Thống kê cá nhân (`dashboard.views.my_statistics_view`)**:
+  - **Route & Template**: `GET /dashboard/my-statistics/` (`dashboard:my_statistics`), template `templates/dashboard/my_statistics.html`.
+  - **Xác thực & Cô lập quyền sở hữu**: Bảo vệ bằng `@login_required` và `@require_GET` (trả `405` với `POST`). Mở cho mọi tài khoản đã đăng nhập (`User`, `Moderator`, `Administrator`, `Superuser`), không yêu cầu `is_staff` hay quyền quản trị Dashboard; phạm vi truy vấn cố định `Document.objects.filter(uploader=request.user)` (bao gồm cả tài liệu `Public`, `Private`, `Pending`, `Approved`, `Rejected`), bỏ qua hoàn toàn tham số `user_id`/`uploader`/`owner` từ URL hoặc query string.
+  - **Chiến lược truy vấn MySQL 8.4**:
+    - KPI tổng quan dùng các truy vấn độc lập từng bảng (`Document.aggregate(Count, Coalesce(Sum('views_count'), 0))`, `Favorite.count()`, `Download.count()`, `Comment.filter(is_visible=True).count()`, `Rating.aggregate(Count, Avg)`) để không làm sai lệch số đếm do nhân bản dòng khi join nhiều quan hệ `1-N` cùng lúc.
+    - Bảng chi tiết từng tài liệu dùng helper `_doc_count_subquery(model_cls, **extra_filters)` tạo correlated scalar subquery (`OuterRef('pk')`, `order_by()`, `values('document_id').annotate(c=Count('id')).values('c')[:1]` bọc trong `Coalesce(..., Value(0), IntegerField())`) và tính `total_interactions = F('favorites_count') + F('visible_comments_count') + F('ratings_count')` (`Report` không được tính).
+    - Không sử dụng `QuerySet` đã cắt `LIMIT` bên trong `__in`.
+  - **Sắp xếp, Phân trang & Biểu đồ**: Hỗ trợ 7 khóa sắp xếp whitelisted trong `PERSONAL_STATS_SORT_OPTIONS` (`views`, `favorites`, `comments`, `ratings`, `interactions`, `downloads`, `newest`) kèm chiều `desc`/`asc` và tie-breaker xác định (`-id`/`id`); phân trang 10 tài liệu/trang. Top 10 dữ liệu thật cho 3 biểu đồ Chart.js 4.4.3 được tuần tự hóa an toàn qua `json_script("personal-chart-data")` kèm fallback `<noscript>` / khi `typeof Chart === 'undefined'`.
 
 ---
 

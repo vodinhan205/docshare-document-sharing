@@ -58,7 +58,7 @@ Bảng dữ liệu: `documents_report`
 ## 4. CHÍNH SÁCH BẢO TOÀN REPORT, XUNG ĐỘT LỢI ÍCH & CHUYỂN TRẠNG THÁI
 
 - **Bảo toàn Report trên mọi đường xóa (Instance, QuerySet Bulk Delete, Cascade & Django Admin)**:
-  - **Tầng Signal (`pre_delete`)**: Đăng ký `protect_document_with_open_reports` ([documents/signals.py](file:///d:/GraduationProject/document_sharing/documents/signals.py)) trong `DocumentsConfig.ready()` và `protect_comment_with_open_reports` ([comments/signals.py](file:///d:/GraduationProject/document_sharing/comments/signals.py)) trong `CommentsConfig.ready()` với `dispatch_uid` rõ ràng, không gây circular import.
+  - **Tầng Signal (`pre_delete`)**: Đăng ký `protect_document_with_open_reports` ([documents/signals.py](../documents/signals.py)) trong `DocumentsConfig.ready()` và `protect_comment_with_open_reports` ([comments/signals.py](../comments/signals.py)) trong `CommentsConfig.ready()` với `dispatch_uid` rõ ràng, không gây circular import.
   - **Tầng Model**: Giữ nguyên `Document.delete()` và `Comment.delete()` như lớp phòng thủ bổ sung.
   - **Bulk & Cascade Delete**: Khi `QuerySet.delete()` hoặc xóa cascade chạy qua Django `Collector`, `pre_delete` phát sinh `ProtectedError` làm rollback toàn bộ `transaction.atomic()`, không làm mất bất kỳ Document, Comment, Report hay tệp vật lý nào.
   - **Django Admin (`DocumentAdmin`, `CommentAdmin`)**: Ghi đè `changelist_view` và `delete_view` (bọc trong `transaction.atomic()` savepoint) để bắt `ProtectedError`, rollback sạch cả `LogEntry` lẫn DB mà không làm hỏng transaction ngoài, hiển thị thông báo lỗi tiếng Việt an toàn, không lộ traceback và tuyệt đối không hiển thị thông báo xóa thành công giả; khi tất cả báo cáo đã đóng (`resolved`/`dismissed`), Superuser vẫn thực hiện xóa bình thường.

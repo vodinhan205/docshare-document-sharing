@@ -14,7 +14,7 @@ Tài liệu này cung cấp bộ sơ đồ **Use Case (UML)** và **ERD (Crow's 
 | Tác nhân | Định danh kỹ thuật | Mô tả & Phạm vi quyền hạn |
 | :--- | :--- | :--- |
 | **Guest** (Khách vãng lai) | `AnonymousUser` | Chưa đăng nhập; duyệt danh mục bật, xem/tìm kiếm/tải tài liệu `Public + Approved`, đăng ký, đăng nhập. |
-| **User** (Thành viên) | `CustomUser` (`is_active=True`) | Kế thừa quyền của `Guest`; quản lý hồ sơ cá nhân, tải lên/sửa/xóa tài liệu của mình, yêu thích, bình luận, đánh giá, gửi báo cáo và quản lý thông báo cá nhân. |
+| **User** (Thành viên) | `CustomUser` (`is_active=True`) | Kế thừa quyền của `Guest`; quản lý hồ sơ cá nhân, tải lên/sửa/xóa tài liệu của mình, xem thống kê tài liệu của mình, yêu thích, bình luận, đánh giá, gửi báo cáo và quản lý thông báo cá nhân. |
 | **Moderator** (Kiểm duyệt viên) | Group `Moderators` (**7 permissions**) | Kế thừa quyền của `User`; truy cập Moderator Dashboard, kiểm duyệt tài liệu (duyệt/từ chối), xem/tải tài liệu bị giới hạn, ẩn/khôi phục bình luận, xử lý báo cáo vi phạm (trừ tự xử lý tài liệu/báo cáo của chính mình). |
 | **Administrator** (Quản trị viên nghiệp vụ) | Group `Administrators` (**12 permissions**) | Kế thừa quyền của `Moderator`; truy cập Admin Dashboard (KPI & biểu đồ), quản lý Danh mục (tạo/sửa/bật-tắt), xem & vô hiệu hóa/kích hoạt mềm `CustomUser` trong Django Admin (không thể nâng quyền staff/superuser hoặc sửa Superuser). |
 | **Superuser** (Quản trị tối cao) | `is_superuser=True` | Toàn quyền hệ thống Django; quản lý `Group`/`Permission`, thêm/xóa tài khoản và xử lý dữ liệu đặc biệt (vẫn tuân thủ bảo vệ xóa khi có báo cáo mở). |
@@ -146,7 +146,7 @@ flowchart LR
     UC15 -. "<<include>>" .-> UC_PROT
 ```
 
-#### Phân hệ C — Tương tác Cộng đồng & Trung tâm Thông báo (`documents`, `comments`, `notifications`)
+#### Phân hệ C — Tương tác Cộng đồng, Thông báo & Thống kê cá nhân (`documents`, `comments`, `notifications`, `dashboard`)
 
 ```mermaid
 flowchart LR
@@ -163,8 +163,10 @@ flowchart LR
         UC22(["UC22: Xem lịch sử Báo cáo đã gửi"])
         UC23(["UC23: Xem trung tâm Thông báo cá nhân"])
         UC24(["UC24: Đánh dấu đã đọc / Xóa thông báo"])
+        UC35(["UC35: Xem Thống kê tài liệu của tôi"])
         UC_NOT_OWN(["Xác minh không phải chủ sở hữu nội dung"])
         UC_NOTIF_TX(["Nhận thông báo từ sự kiện đã commit"])
+        UC_OWN_STATS(["Cô lập dữ liệu theo uploader = request.user"])
     end
 
     Guest --> UC16
@@ -177,10 +179,12 @@ flowchart LR
     User --> UC22
     User --> UC23
     User --> UC24
+    User --> UC35
 
     UC20 -. "<<include>>" .-> UC_NOT_OWN
     UC21 -. "<<include>>" .-> UC_NOT_OWN
     UC23 -. "<<extend>>" .-> UC_NOTIF_TX
+    UC35 -. "<<include>>" .-> UC_OWN_STATS
 ```
 
 #### Phân hệ D — Kiểm duyệt Nội dung & Báo cáo (`moderation`, `reports`, `comments`, `dashboard`)
@@ -265,10 +269,13 @@ flowchart LR
 | UC31 | Admin Dashboard | Admin, Super | `/dashboard/admin/` | `dashboard.view_admin_dashboard` hoặc Superuser |
 | UC32 | Quản lý danh mục | Admin, Super | `/categories/manage/`, `.../create/`, `.../<slug>/edit/`, `.../<slug>/deactivate/` | Nhóm `Administrators` + `categories.*_category` hoặc Superuser |
 | UC33–34 | Quản trị Django Admin | Admin, Super | `/admin/` | `CustomUserAdmin` & `SecureGroupAdmin` |
+| UC35 | Thống kê tài liệu của tôi | User, Mod, Admin, Super | `/dashboard/my-statistics/` | `@login_required`, `@require_GET`, chỉ lọc `uploader=request.user` |
 
 ---
 
 ### 1.5. Mã nguồn PlantUML Use Case (Tùy chọn xuất ảnh Vector/PNG cho Word)
+
+> Sơ đồ PlantUML dưới đây sử dụng thống nhất mã `UC01`–`UC35` như Mục 1.3 và 1.4; các vai trò `Mod`, `Admin`, `Super` kế thừa quyền thực hiện `UC35` từ tác nhân `User`.
 
 ```plantuml
 @startuml DocShare_UseCase_Diagram
@@ -291,63 +298,65 @@ rectangle "Hệ thống Quản lý và Chia sẻ Tài liệu DocShare" {
     usecase "UC01: Đăng ký tài khoản" as UC01
     usecase "UC02: Đăng nhập (Username/Email)" as UC02
     usecase "UC03: Đăng xuất (POST)" as UC03
-    usecase "UC04: Quản lý hồ sơ & Đổi mật khẩu" as UC04
+    usecase "UC04–06: Quản lý hồ sơ & Đổi mật khẩu" as UC04_06
   }
 
   package "Tài liệu & Danh mục" {
-    usecase "UC05: Duyệt danh mục hoạt động" as UC05
-    usecase "UC06: Tìm kiếm & Lọc tài liệu công khai" as UC06
-    usecase "UC07: Xem chi tiết & Tải xuống an toàn" as UC07
-    usecase "UC08: Tải lên, Sửa & Xóa tài liệu cá nhân" as UC08
+    usecase "UC08: Duyệt danh mục hoạt động" as UC08
+    usecase "UC09: Tìm kiếm & Lọc tài liệu công khai" as UC09
+    usecase "UC10–11: Xem chi tiết & Tải xuống an toàn" as UC10_11
+    usecase "UC12–15: Tải lên, Sửa & Xóa tài liệu cá nhân" as UC12_15
     usecase "Kiểm tra chữ ký tệp & UUID4" as UC_VAL
   }
 
-  package "Cộng đồng & Thông báo" {
-    usecase "UC09: Yêu thích tài liệu" as UC09
-    usecase "UC10: Bình luận (Tạo/Sửa/Xóa)" as UC10
-    usecase "UC11: Đánh giá 1-5 sao" as UC11
-    usecase "UC12: Gửi & Theo dõi báo cáo vi phạm" as UC12
-    usecase "UC13: Xem & Đánh dấu đã đọc thông báo" as UC13
+  package "Cộng đồng, Thông báo & Thống kê cá nhân" {
+    usecase "UC17–18: Yêu thích tài liệu" as UC17_18
+    usecase "UC19: Bình luận (Tạo/Sửa/Xóa)" as UC19
+    usecase "UC20: Đánh giá 1-5 sao" as UC20
+    usecase "UC21–22: Gửi & Theo dõi báo cáo vi phạm" as UC21_22
+    usecase "UC23–24: Xem & Đánh dấu đã đọc thông báo" as UC23_24
+    usecase "UC35: Xem Thống kê tài liệu của tôi" as UC35
   }
 
   package "Kiểm duyệt & Quản trị" {
-    usecase "UC14: Moderator Dashboard" as UC14
-    usecase "UC15: Duyệt / Từ chối tài liệu" as UC15
-    usecase "UC16: Ẩn / Khôi phục bình luận" as UC16
-    usecase "UC17: Xử lý báo cáo vi phạm" as UC17
-    usecase "UC18: Admin Dashboard (KPI & Biểu đồ)" as UC18
-    usecase "UC19: Quản lý danh mục (CRUD & Bật/Tắt)" as UC19
-    usecase "UC20: Quản lý User & Phân quyền (Admin)" as UC20
+    usecase "UC25: Moderator Dashboard" as UC25
+    usecase "UC26–27: Duyệt / Từ chối tài liệu" as UC26_27
+    usecase "UC28: Ẩn / Khôi phục bình luận" as UC28
+    usecase "UC29–30: Xử lý báo cáo vi phạm" as UC29_30
+    usecase "UC31: Admin Dashboard (KPI & Biểu đồ)" as UC31
+    usecase "UC32: Quản lý danh mục (CRUD & Bật/Tắt)" as UC32
+    usecase "UC33–34: Quản lý User & Phân quyền (Admin)" as UC33_34
   }
 }
 
 Guest --> UC01
 Guest --> UC02
-Guest --> UC05
-Guest --> UC06
-Guest --> UC07
+Guest --> UC08
+Guest --> UC09
+Guest --> UC10_11
 
 User --> UC03
-User --> UC04
-User --> UC08
-User --> UC09
-User --> UC10
-User --> UC11
-User --> UC12
-User --> UC13
+User --> UC04_06
+User --> UC12_15
+User --> UC17_18
+User --> UC19
+User --> UC20
+User --> UC21_22
+User --> UC23_24
+User --> UC35
 
-UC08 ..> UC_VAL : <<include>>
+UC12_15 ..> UC_VAL : <<include>>
 
-Mod --> UC14
-Mod --> UC15
-Mod --> UC16
-Mod --> UC17
+Mod --> UC25
+Mod --> UC26_27
+Mod --> UC28
+Mod --> UC29_30
 
-Admin --> UC18
-Admin --> UC19
-Admin --> UC20
+Admin --> UC31
+Admin --> UC32
+Admin --> UC33_34
 
-Super --> UC20
+Super --> UC33_34
 @enduml
 ```
 
